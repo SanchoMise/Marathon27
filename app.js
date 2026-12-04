@@ -1,6 +1,6 @@
 // Marathon 27 · suivi de prépa. Site statique, progression en localStorage.
 const KEY = 'marathon27:v1';
-const APP_VERSION = '3 déc. 2026 · b'; // à changer à chaque mise en ligne : permet de voir quelle version tourne sur le téléphone
+const APP_VERSION = '4 déc. 2026 · a'; // à changer à chaque mise en ligne : permet de voir quelle version tourne sur le téléphone
 // Lien de lecture seule : ?lecture=CODE. On affiche la progression partagée, sans jamais rien écrire.
 const SHARE = (location.pathname.match(/^\/suivi\/([A-Za-z0-9-]{16,64})\/?$/) || [])[1] || new URLSearchParams(location.search).get('lecture');
 const READONLY = !!SHARE;
@@ -257,7 +257,7 @@ const exosFor = s => {
     ['Curl ischios', '10 à 12 répétitions, montée 2 s, descente 3 s', null, true],
     alt,
     ['Hip thrust à la machine', '12 répétitions, tu augmentes la charge petit à petit', null, true],
-    ['Mollets debout', '15 répétitions, avec des haltères en main ou à la machine', null, true],
+    ['Mollets à la presse', '15 répétitions, assis à la presse, pointes de pieds sur la plateforme, montée lente', null, true],
     ['Gainage', 'planche 30 s, puis latérale 20 s de chaque côté : le chrono enchaîne les séries, 10 s de récup entre elles', chainGainage],
   ];
 };
@@ -570,7 +570,7 @@ function viewMoreFull() {
     ${exoList({ title: '3 séries' }).replace(/3 × /g, '2 à 3 × ')}
     <p><b>Pas jusqu’à l’épuisement :</b> arrête chaque série quand tu sentirais que tu pourrais encore faire 2 répétitions propres. Si le genou fait mal (plus de 3 sur 10) ou si le ménisque se bloque, tu arrêtes l’exercice.</p>
     <h3>Séance B · vendredi soir, 10 min après la course</h3>
-    <p>Hip thrust à la machine 2 × 12, machine à abducteurs assis 2 × 12 à 15, mollets 2 × 15, planche 2 × 30 s.</p>
+    <p>Hip thrust à la machine 2 × 12, machine à abducteurs assis 2 × 12 à 15, mollets à la presse 2 × 15, planche 2 × 30 s.</p>
     <h3>À éviter, ou à valider avec le kiné</h3>
     <ul><li>Accroupissements profonds</li><li>Extension de jambe en charge</li><li>Fentes avec rotation</li><li>Sauts</li></ul>
   </div></details>
@@ -953,7 +953,7 @@ document.addEventListener('keydown', ev => {
 const EXOS_B = [
   ['Hip thrust à la machine', '12 répétitions, charge qui monte petit à petit', null, true],
   ['Machine à abducteurs (assis)', '12 à 15 répétitions, charge modérée, mouvement lent et contrôlé', null, true],
-  ['Mollets debout', '15 répétitions, avec des haltères en main ou à la machine', null, true],
+  ['Mollets à la presse', '15 répétitions, assis à la presse, pointes de pieds sur la plateforme, montée lente', null, true],
   ['Planche', '30 s par série : le chrono enchaîne les séries, 10 s de récup entre elles', chainPlanche],
 ];
 // Chrono unique pour toutes les séries : effort(s), petite récup dans la série, 10 s de récup entre les séries.
