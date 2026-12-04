@@ -1,6 +1,6 @@
 // Marathon 27 · suivi de prépa. Site statique, progression en localStorage.
 const KEY = 'marathon27:v1';
-const APP_VERSION = '4 déc. 2026 · a'; // à changer à chaque mise en ligne : permet de voir quelle version tourne sur le téléphone
+const APP_VERSION = '4 déc. 2026 · b'; // à changer à chaque mise en ligne : permet de voir quelle version tourne sur le téléphone
 // Lien de lecture seule : ?lecture=CODE. On affiche la progression partagée, sans jamais rien écrire.
 const SHARE = (location.pathname.match(/^\/suivi\/([A-Za-z0-9-]{16,64})\/?$/) || [])[1] || new URLSearchParams(location.search).get('lecture');
 const READONLY = !!SHARE;
@@ -88,7 +88,8 @@ function normalize(o) {
     if (!((!ids.size || ids.has(id)) && w && typeof w === 'object')) continue;
     const c = {};
     const sess = ids.size ? SESSIONS.find(x => x.id === id) : null, rr = sess && renfoOf(sess), nSets = (rr && rr.sets) || 3;
-    for (const [k, v] of Object.entries(w)) {
+    for (const [k0, v] of Object.entries(w)) {
+      const k = k0 === 'Mollets debout' ? 'Mollets à la presse' : k0; // ancien nom de l'exercice : on garde les poids déjà saisis
       if (k.length > 60) continue;
       const arr = (Array.isArray(v) ? v : Array(nSets).fill(v)).slice(0, 8).map(x => { const n = Number(x); return Number.isFinite(n) && n > 0 && n <= 500 ? n : 0; });
       while (arr.length && !arr[arr.length - 1]) arr.pop();
