@@ -1,6 +1,6 @@
 // Marathon 27 · suivi de prépa. Site statique, progression en localStorage.
 const KEY = 'marathon27:v1';
-const APP_VERSION = '4 déc. 2026 · b'; // à changer à chaque mise en ligne : permet de voir quelle version tourne sur le téléphone
+const APP_VERSION = '13 déc. 2026 · a'; // à changer à chaque mise en ligne : permet de voir quelle version tourne sur le téléphone
 // Lien de lecture seule : ?lecture=CODE. On affiche la progression partagée, sans jamais rien écrire.
 const SHARE = (location.pathname.match(/^\/suivi\/([A-Za-z0-9-]{16,64})\/?$/) || [])[1] || new URLSearchParams(location.search).get('lecture');
 const READONLY = !!SHARE;
@@ -796,18 +796,28 @@ function settleParts(id) {
   } else delete state.done[id];
 }
 function setPart(id, part, val) {
-  const p = { ...ptOf(id) }; p[part] = val || null;
+  const before = ptOf(id);
+  if (val === 'd' && before.run !== 'd' && before.renfo !== 'd' && !rightDay(id)) return; // déjà confirmé si l'autre partie est faite
+  const p = { ...before }; p[part] = val || null;
   state.pt[id] = p;
   settleParts(id); touch(id); save(); render();
   if (!READONLY && val === 'd' && (part === 'run' || p.run === 's')) openKnee(id, true);
+}
+// Validation un autre jour que prévu : on demande confirmation, pour éviter de cocher sans faire exprès.
+function rightDay(id) {
+  const s = SESSIONS.find(x => x.id === id);
+  if (!s || s.date === TODAY) return true;
+  return confirm(`Cette séance ${s.date > TODAY ? 'est' : 'était'} prévue le ${fmtDate(s.date, { weekday: 'long', day: 'numeric', month: 'long' })}. La marquer comme faite ?`);
 }
 function toggle(id) {
   const sess = SESSIONS.find(x => x.id === id);
   if (sess && sess.extra) { // vendredi : le rond du Plan valide ou annule les deux parties
     if (settled(id)) { delete state.pt[id]; delete state.done[id]; touch(id); save(); render(); return; }
+    if (!rightDay(id)) return;
     state.pt[id] = { run: 'd', renfo: 'd' }; settleParts(id); touch(id); save(); render(); openKnee(id, true); return;
   }
   if (state.done[id]) { delete state.done[id]; touch(id); save(); render(); return; }
+  if (!rightDay(id)) return;
   delete state.skipped[id]; touch(id);
   state.done[id] = { t: new Date().toISOString(), knee: null };
   save(); render();
