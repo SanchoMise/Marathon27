@@ -402,3 +402,5 @@ button.rx-sum:active { transform: scale(.985); }
 .rx-line { display: flex; align-items: center; gap: 12px; }
 .rx-line .rx-w { margin-left: 0; }
 .rx-line .rx-wi { width: 112px; }
+
+.trace-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink); font-size: 14px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }

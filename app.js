@@ -1,6 +1,6 @@
 // Marathon 27 · suivi de prépa. Site statique, progression en localStorage.
 const KEY = 'marathon27:v1';
-const APP_VERSION = '13 déc. 2026 · a'; // à changer à chaque mise en ligne : permet de voir quelle version tourne sur le téléphone
+const APP_VERSION = '27 déc. 2026 · a'; // à changer à chaque mise en ligne : permet de voir quelle version tourne sur le téléphone
 // Lien de lecture seule : ?lecture=CODE. On affiche la progression partagée, sans jamais rien écrire.
 const SHARE = (location.pathname.match(/^\/suivi\/([A-Za-z0-9-]{16,64})\/?$/) || [])[1] || new URLSearchParams(location.search).get('lecture');
 const READONLY = !!SHARE;
@@ -308,11 +308,15 @@ function dualRow(s, opts) {
     const nt = runDone && READONLY && d.stats && d.stats.note ? `<span class="stats-line">« ${esc(d.stats.note)} »</span>` : '';
     const txt = runDone && !READONLY
       ? `<button type="button" class="row-main" data-a="knee" data-id="${s.id}" aria-label="Modifier les détails de la course"><span class="what">${esc(label)}</span><span class="stats-line ${sl ? '' : 'hint'}">${esc(sl || 'Ajouter mes stats ›')}</span>${wh}</button>`
-      : `<span><span class="what">${esc(label)}</span>${sl ? `<span class="stats-line">${esc(sl)}</span>` : ''}${wh}${nt}</span>`;
+      : `<span><span class="what">${esc(label)}</span>${sl ? `<span class="stats-line">${esc(sl)}</span>` : ''}${wh}${nt}${k === 'run' ? traceLink(s) : ''}</span>`;
     return `<div class="prow ${v === 'd' ? 'is-done' : ''} ${v === 's' ? 'is-skipped' : ''}">${txt}<span class="acts">${ctl}</span></div>`;
   };
   return `<div class="row dual"><span class="stripe ${t.cls}"></span><div class="dual-body"><span class="when">${fmtDate(s.date)} · ${s.place}</span>${part('run', titleOf(s))}${part('renfo', 'Renfo B · 10 min')}</div></div>`;
 }
+// « Tracer ma séance » : toutes les courses à venir, sauf le marathon (parcours officiel).
+const canTrace = s => !READONLY && isRun(s) && s.type !== 'race' && s.date >= TODAY && ptOf(s.id).run === null;
+const traceBtn = s => (canTrace(s) ? `<button type="button" class="btn ghost small" data-a="trace" data-id="${s.id}">Tracer ma séance</button>` : '');
+const traceLink = s => (canTrace(s) ? `<button type="button" class="trace-link" data-a="trace" data-id="${s.id}" aria-label="Tracer ma séance : ${esc(titleOf(s))}, ${fmtDate(s.date)}">Tracer ma séance ›</button>` : '');
 const rowText = (s, skipped) => `<span class="when">${fmtDate(s.date)} · ${s.place}${skipped ? ' · passée' : ''}</span><span class="what">${esc(titleOf(s))}</span>`;
 function sessionRow(s, opts = {}) {
   const t = TYPES[s.type];
@@ -333,7 +337,7 @@ function sessionRow(s, opts = {}) {
   } else {
     const pr = state.pt[s.id];
     const prog = pr && !done && !skipped ? `<span class="stats-line">${pr.run === 'd' ? 'Course faite' : pr.run === 's' ? 'Course passée' : 'Course à faire'} · ${pr.renfo === 'd' ? 'renfo fait' : pr.renfo === 's' ? 'renfo passé' : 'renfo à faire'}</span>` : '';
-    main = `<div>${rowText(s, skipped)}${prog}</div>`;
+    main = `<div>${rowText(s, skipped)}${prog}${traceLink(s)}</div>`;
   }
   const passed = !done && skipped;
   const acts = READONLY
@@ -430,7 +434,7 @@ function heroSplit(s, isToday, afterDone) {
       <h2>${esc(titleOf(s))}</h2>
       <p class="extra"><span class="chip">${s.place}</span></p>
       ${tipOf(s) ? `<p class="tip">${esc(tipOf(s))}</p>` : ''}
-      <div class="cta-row">${btns('run')}</div>
+      <div class="cta-row">${btns('run')}${traceBtn(s)}</div>
     </article>
     <article class="card hero t-renfo ${p.renfo ? 'decided' : ''}" aria-label="Renfo B">
       <div class="kicker"><span>Juste après la course</span><span class="chip">Renfo</span></div>
@@ -465,6 +469,7 @@ function heroCard(s, isToday, afterDone) {
         ? `<span class="done-badge">${I.check.replace('<svg', '<svg width="28" height="28"')} Validée</span>${kneeTag(s.id)}<button class="btn ghost small" data-a="toggle" data-id="${s.id}">Annuler</button>`
         : `<button class="btn" data-a="toggle" data-id="${s.id}">${I.check.replace('<svg', '<svg width="24" height="24"')} C’est fait</button>`}
       ${!READONLY && !done && s.date <= TODAY ? `<button class="btn ghost small" data-a="skip" data-id="${s.id}">Je passe</button>` : ''}
+      ${traceBtn(s)}
       ${s.type === 'renfo' && s.day !== 'lun' ? `<button class="btn ghost small" data-a="goto" data-t="renfo">Voir les exercices</button>` : ''}
     </div>
   </article>`;
@@ -701,11 +706,15 @@ document.addEventListener('visibilitychange', () => {
 // Valeurs attendues d'une séance : durée du plan, distance selon les allures cibles (facile 7:00, allure marathon 6:25, soutenu 6:00 au km)
 function expectedStats(s) {
   if (s.type === 'race') return { km: 42.2, min: 270 };
+  const e = plannedRun(s);
+  return e && { km: Math.round(e.km * 10) / 10, min: e.min };
+}
+function plannedRun(s) {
   const m = minutesOf(s); if (!m) return null;
   const b = s.title.match(/(\d+) × (\d+) min soutenu/), q = s.title.match(/dont (\d+) min allure marathon/);
   const hard = b ? b[1] * b[2] : 0, mp = q ? +q[1] : 0, easy = Math.max(0, m - hard - mp);
   const km = (hard * 60) / 360 + (mp * 60) / 385 + (easy * 60) / 420;
-  return { km: Math.round(km * 10) / 10, min: m };
+  return { km, min: m };
 }
 let sheetKnee = null;
 let sheetParts = { run: true, renfo: true };
@@ -824,6 +833,13 @@ function toggle(id) {
   openKnee(id, true);
 }
 const actions = {
+  trace: async el => {
+    const s = SESSIONS.find(x => x.id === el.dataset.id), e = s && plannedRun(s); if (!e) return;
+    el.disabled = true;
+    try { await (await import('/trace.js')).openTrace({ title: `${titleOf(s)} · ${fmtDate(s.date)}`, date: s.date, km: e.km, pace: e.min * 60 / e.km, quality: s.type === 'run_quality' }); }
+    catch (err) { console.error(err); alert('Le tracé a besoin d’une connexion. Réessaie avec du réseau.'); }
+    el.disabled = false;
+  },
   'share-new': async () => {
     const code = getCode(); if (!code) return;
     try { shareCode = (await api(code, { action: 'share-create' })).share || ''; render(); }
