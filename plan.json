@@ -4,10 +4,10 @@
   "race_date": "2027-04-04",
   "start": "2026-10-05",
   "weeks": 26,
-  "sessions_to_validate": 103,
+  "sessions_to_validate": 101,
   "timezone": "Europe/Paris",
-  "version": 3,
-  "note": "Sorties longues : 35 min -> 3h00 (+10 % max entre deux vraies sorties). Séances de semaine : plancher 30 min le mercredi, 25 min le vendredi"
+  "version": 4,
+  "note": "Sorties longues : 35 min -> 2h45 (environ +10 % entre deux vraies sorties, un peu plus en mars). Séances de semaine : plancher 30 min le mercredi, 25 min le vendredi"
  },
  "weeks": [
   {
@@ -797,40 +797,31 @@
    "start": "2027-02-01",
    "phase": "Spécifique",
    "allegee": false,
-   "tag": null,
+   "tag": "sortie longue avancée au jeudi",
    "sessions": [
     {
      "id": "w18-lun",
      "day": "lun",
      "date": "2027-02-01",
      "type": "renfo",
-     "minutes": 30,
+     "minutes": 20,
      "place": "salle",
-     "title": "Renfo A · 3 séries"
+     "title": "Renfo A · 2 séries"
     },
     {
      "id": "w18-mer",
      "day": "mer",
      "date": "2027-02-03",
-     "type": "run_quality",
-     "minutes": 60,
-     "place": "tapis",
-     "title": "1h dont 20 min allure marathon"
-    },
-    {
-     "id": "w18-ven",
-     "day": "ven",
-     "date": "2027-02-05",
      "type": "run_easy",
-     "minutes": 40,
+     "minutes": 30,
      "place": "tapis",
-     "title": "40 min facile",
+     "title": "30 min facile",
      "extra": "+ 10 min de renfo B après la course"
     },
     {
      "id": "w18-dim",
      "day": "dim",
-     "date": "2027-02-07",
+     "date": "2027-02-04",
      "type": "run_long",
      "minutes": 122,
      "place": "extérieur",
@@ -842,45 +833,60 @@
    "n": 19,
    "start": "2027-02-08",
    "phase": "Spécifique",
-   "allegee": false,
-   "tag": null,
+   "allegee": true,
+   "tag": "allégée",
    "sessions": [
     {
      "id": "w19-lun",
      "day": "lun",
      "date": "2027-02-08",
      "type": "renfo",
-     "minutes": 30,
-     "place": "salle",
-     "title": "Renfo A · 3 séries"
+     "minutes": 20,
+     "place": "sans matériel",
+     "title": "Renfo au poids du corps · 2 séries",
+     "hour": [
+      12,
+      0
+     ]
     },
     {
      "id": "w19-mer",
      "day": "mer",
      "date": "2027-02-10",
-     "type": "run_quality",
-     "minutes": 60,
-     "place": "tapis",
-     "title": "1h dont 25 min allure marathon"
+     "type": "run_easy",
+     "minutes": 35,
+     "place": "extérieur",
+     "title": "35 min facile",
+     "hour": [
+      12,
+      0
+     ]
     },
     {
      "id": "w19-ven",
      "day": "ven",
      "date": "2027-02-12",
-     "type": "run_easy",
-     "minutes": 40,
-     "place": "tapis",
-     "title": "40 min facile",
-     "extra": "+ 10 min de renfo B après la course"
+     "type": "renfo",
+     "minutes": 20,
+     "place": "sans matériel",
+     "title": "Renfo au poids du corps · 2 séries",
+     "hour": [
+      12,
+      0
+     ]
     },
     {
      "id": "w19-dim",
      "day": "dim",
      "date": "2027-02-14",
      "type": "run_long",
-     "minutes": 135,
+     "minutes": 90,
      "place": "extérieur",
-     "title": "Sortie longue 2h15"
+     "title": "Sortie longue 1h30",
+     "hour": [
+      12,
+      0
+     ]
     }
    ]
   },
@@ -897,36 +903,47 @@
      "date": "2027-02-15",
      "type": "renfo",
      "minutes": 20,
-     "place": "salle",
-     "title": "Renfo A · 2 séries"
+     "place": "sans matériel",
+     "title": "Renfo au poids du corps · 2 séries",
+     "hour": [
+      12,
+      0
+     ]
     },
     {
      "id": "w20-mer",
      "day": "mer",
      "date": "2027-02-17",
-     "type": "run_quality",
-     "minutes": 60,
-     "place": "tapis",
-     "title": "1h dont 15 min allure marathon"
+     "type": "run_easy",
+     "minutes": 40,
+     "place": "extérieur",
+     "title": "40 min facile",
+     "hour": [
+      12,
+      0
+     ]
     },
     {
      "id": "w20-ven",
      "day": "ven",
-     "date": "2027-02-19",
-     "type": "run_easy",
-     "minutes": 30,
-     "place": "tapis",
-     "title": "30 min facile",
-     "extra": "+ 10 min de renfo B après la course"
+     "date": "2027-02-18",
+     "type": "renfo",
+     "minutes": 20,
+     "place": "sans matériel",
+     "title": "Renfo au poids du corps · 2 séries",
+     "hour": [
+      12,
+      0
+     ]
     },
     {
      "id": "w20-dim",
      "day": "dim",
      "date": "2027-02-21",
-     "type": "run_long",
-     "minutes": 101,
+     "type": "rest",
+     "minutes": 0,
      "place": "extérieur",
-     "title": "Sortie longue 1h41"
+     "title": "Repos"
     }
    ]
   },
@@ -935,16 +952,16 @@
    "start": "2027-02-22",
    "phase": "Spécifique",
    "allegee": false,
-   "tag": null,
+   "tag": "reprise",
    "sessions": [
     {
      "id": "w21-lun",
      "day": "lun",
      "date": "2027-02-22",
      "type": "renfo",
-     "minutes": 30,
+     "minutes": 20,
      "place": "salle",
-     "title": "Renfo A · 3 séries"
+     "title": "Renfo A · 2 séries"
     },
     {
      "id": "w21-mer",
@@ -953,7 +970,7 @@
      "type": "run_quality",
      "minutes": 60,
      "place": "tapis",
-     "title": "1h dont 30 min allure marathon"
+     "title": "1h dont 15 min allure marathon"
     },
     {
      "id": "w21-ven",
@@ -970,9 +987,9 @@
      "day": "dim",
      "date": "2027-02-28",
      "type": "run_long",
-     "minutes": 148,
+     "minutes": 120,
      "place": "extérieur",
-     "title": "Sortie longue 2h28"
+     "title": "Sortie longue 2h00"
     }
    ]
   },
@@ -981,7 +998,7 @@
    "start": "2027-03-01",
    "phase": "Spécifique",
    "allegee": false,
-   "tag": "point de décision pour le pic",
+   "tag": null,
    "sessions": [
     {
      "id": "w22-lun",
@@ -1016,9 +1033,9 @@
      "day": "dim",
      "date": "2027-03-07",
      "type": "run_long",
-     "minutes": 163,
+     "minutes": 135,
      "place": "extérieur",
-     "title": "Sortie longue 2h43"
+     "title": "Sortie longue 2h15"
     }
    ]
   },
@@ -1027,7 +1044,7 @@
    "start": "2027-03-08",
    "phase": "Spécifique",
    "allegee": false,
-   "tag": "pic",
+   "tag": "point de décision pour le pic",
    "sessions": [
     {
      "id": "w23-lun",
@@ -1062,18 +1079,18 @@
      "day": "dim",
      "date": "2027-03-14",
      "type": "run_long",
-     "minutes": 180,
+     "minutes": 150,
      "place": "extérieur",
-     "title": "Sortie longue 3h00"
+     "title": "Sortie longue 2h30"
     }
    ]
   },
   {
    "n": 24,
    "start": "2027-03-15",
-   "phase": "Affûtage",
+   "phase": "Spécifique",
    "allegee": false,
-   "tag": null,
+   "tag": "pic",
    "sessions": [
     {
      "id": "w24-lun",
@@ -1108,9 +1125,9 @@
      "day": "dim",
      "date": "2027-03-21",
      "type": "run_long",
-     "minutes": 120,
+     "minutes": 165,
      "place": "extérieur",
-     "title": "Sortie longue 2h00"
+     "title": "Sortie longue 2h45"
     }
    ]
   },
@@ -1134,10 +1151,10 @@
      "id": "w25-mer",
      "day": "mer",
      "date": "2027-03-24",
-     "type": "run_easy",
-     "minutes": 30,
+     "type": "run_quality",
+     "minutes": 40,
      "place": "tapis",
-     "title": "30 min facile"
+     "title": "40 min dont 15 min allure marathon"
     },
     {
      "id": "w25-ven",

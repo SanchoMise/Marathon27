@@ -1,6 +1,6 @@
 // Marathon 27 · suivi de prépa. Site statique, progression en localStorage.
 const KEY = 'marathon27:v1';
-const APP_VERSION = '27 déc. 2026 · a'; // à changer à chaque mise en ligne : permet de voir quelle version tourne sur le téléphone
+const APP_VERSION = '28 déc. 2026 · a'; // à changer à chaque mise en ligne : permet de voir quelle version tourne sur le téléphone
 // Lien de lecture seule : ?lecture=CODE. On affiche la progression partagée, sans jamais rien écrire.
 const SHARE = (location.pathname.match(/^\/suivi\/([A-Za-z0-9-]{16,64})\/?$/) || [])[1] || new URLSearchParams(location.search).get('lecture');
 const READONLY = !!SHARE;
@@ -161,16 +161,18 @@ const counts = s => s.type !== 'rest';
 const isDone = id => !!state.done[id];
 
 /* ---------- Règles du plan ---------- */
-// Point de décision (semaine 22) : un genou a protesté en semaine 21 ou 22 => pic ramené au niveau de la semaine 22.
+// Point de décision (semaine 23) : un genou a protesté depuis la semaine 22 => pic (semaine 24) ramené au niveau de la semaine 23.
+const PEAK_ID = 'w24-dim';
+const peakFallback = () => WEEKS[22].sessions.find(x => x.day === 'dim').minutes;
 function peakReduced() {
-  return [21, 22].some(n => WEEKS[n - 1].sessions.some(s => state.done[s.id] && ['gene', 'douleur'].includes(state.done[s.id].knee)));
+  return [22, 23, 24].some(n => WEEKS[n - 1].sessions.some(s => s.id !== PEAK_ID && state.done[s.id] && ['gene', 'douleur'].includes(state.done[s.id].knee)));
 }
 function minutesOf(s) {
-  if (s.id === 'w23-dim' && peakReduced()) return WEEKS[21].sessions.find(x => x.day === 'dim').minutes;
+  if (s.id === PEAK_ID && peakReduced()) return Math.min(s.minutes, peakFallback());
   return s.minutes;
 }
 function titleOf(s) {
-  return s.type === 'run_long' && s.id === 'w23-dim' ? `Sortie longue ${fmtDur(minutesOf(s)).replace(' min', ' min')}` : s.title;
+  return s.type === 'run_long' && s.id === PEAK_ID ? `Sortie longue ${fmtDur(minutesOf(s)).replace(' min', ' min')}` : s.title;
 }
 function kneeAlert() {
   // Séances avec un ressenti noté, dans l'ordre : on regarde les deux dernières.
@@ -201,7 +203,7 @@ const MSG = {
   quality: ['Bloc soutenu terminé, avec le contrôle. Belle séance.', 'Tu as touché l’effort sans te cramer. C’est ça, la bonne séance.', 'Ce genre de séance prépare la course, et tu l’as faite proprement.'],
   long: ['Sortie longue dans la poche. C’est la séance qui compte le plus, bravo.', 'Dimanche validé. Tu construis ton marathon, minute après minute.', 'Belle sortie. Maintenant récupère : mange, bois, étire-toi doucement.', 'Les minutes de marche font partie du plan. Sortie réussie.'],
   longBig: ['Plus de deux heures sur les jambes. Tu es en train de devenir quelqu’un qui court un marathon.', 'Longue sortie, grosse sortie. Prends le temps de bien récupérer.'],
-  peak: ['Le pic de la prépa est derrière toi. Maintenant on laisse le corps absorber.', 'Trois heures, ou presque. Tu peux être fier·e : le plus dur est fait.'],
+  peak: ['Le pic de la prépa est derrière toi. Maintenant on laisse le corps absorber.', '2h45, ou presque. Tu peux être fier·e : le plus dur est fait.'],
   week: ['Semaine bouclée, 4 sur 4. Profite de ton repos, il fait partie du plan.', 'Les quatre séances sont faites. Régularité parfaite.'],
   deload: ['Semaine allégée respectée : c’est là que le corps progresse.', 'Lever le pied au bon moment, c’est aussi s’entraîner.'],
   gene: ['Merci d’avoir noté la gêne. Écouter ses genoux, c’est le meilleur réflexe.'],
@@ -220,7 +222,7 @@ function cheerFor(s) {
   else if (k === 'gene') parts.push(pick(MSG.gene, seed));
   else if (s.type === 'race') parts.push(pick(MSG.race, seed));
   else if (t.done === 1) parts.push(pick(MSG.first, seed));
-  else if (s.type === 'run_long' && minutesOf(s) >= 175) parts.push(pick(MSG.peak, seed));
+  else if (s.id === PEAK_ID) parts.push(pick(MSG.peak, seed));
   else if (s.type === 'run_long' && minutesOf(s) >= 120) parts.push(pick(MSG.longBig, seed));
   else if (wk.allegee) parts.push(pick(MSG.deload, seed));
   else if (wk.phase === 'Affûtage' && s.type !== 'race') parts.push(pick(MSG.taper, seed));
@@ -266,20 +268,27 @@ const setsOf = s => (s.title.match(/(\d) séries/) || [])[1] ? +s.title.match(/(
 const exoList = s => `<ol class="exos">${exosFor(s).map(([n, d]) => `<li><b>${setsOf(s)} × ${n}</b><span>${d}</span></li>`).join('')}</ol>`;
 
 /* ---------- Conseils par type ---------- */
+// Marche en sortie longue : de moins en moins au fil des semaines, pour courir le marathon en continu.
+function walkTip(s) {
+  const n = +s.id.slice(1, 3);
+  if (n >= 23) return 'Cours en continu et marche seulement pour boire et manger, comme le jour J. Si un genou tire, reviens à 1 min de marche toutes les 15 à 30 min.';
+  const every = n >= 21 ? 30 : n >= 18 ? 20 : 15;
+  return `Marche 1 min toutes les ${every} min : c’est prévu, ça fait partie du plan.${every > 15 ? ' Si un genou tire, marche plus souvent.' : ''}`;
+}
 function tipOf(s) {
   const m = minutesOf(s);
   switch (s.type) {
     case 'run_easy': return s.title.includes('très facile')
       ? 'Très facile, pour garder des jambes fraîches. Pente 1 % sur le tapis.'
-      : 'Allure facile : tu peux parler en phrases complètes. 6:45 à 7:15 au km, 8,3 à 8,9 km/h, pente 1 %.';
-    case 'run_quality': return 'Échauffement tranquille, puis les blocs à l’effort « par bribes » (5:55 à 6:10 au km, 9,7 à 10,1 km/h) ou à l’allure marathon (≈ 6:25, 9,3 km/h). Retour au calme facile.';
+      : 'Allure facile : tu peux parler en phrases complètes. 5:45 à 6:30 au km, 9,2 à 10,4 km/h' + (s.place === 'tapis' ? ', pente 1 %.' : '. Tôt le matin s’il fait chaud, et sans regarder la montre.');
+    case 'run_quality': return 'Échauffement tranquille, puis les blocs à l’effort « par bribes » (5:20 à 5:35 au km, 10,7 à 11,3 km/h) ou à l’allure marathon (≈ 6:20, 9,5 km/h). Retour au calme facile.';
     case 'run_long': return m > 60
-      ? 'Allure facile. Marche 1 min toutes les 10 à 15 min : c’est prévu, ça fait partie du plan. Chemin ou terre si possible.'
+      ? `Plus lent que tes footings : 6:15 à 6:50 au km. ${walkTip(s)} Chemin ou terre si possible.`
       : 'Allure facile, sur chemin ou terre si possible. Tu t’arrêtes là où le plan s’arrête.';
-    case 'renfo': return s.day === 'lun'
+    case 'renfo': return isBody(s) ? 'Sans matériel, une marche suffit. Mouvements lents et contrôlés. Un genou à plus de 3/10 ou un ménisque qui bloque : tu arrêtes l’exercice.' : s.day === 'lun'
       ? 'À la salle. Garde 2 répétitions en réserve : pas besoin d’aller jusqu’au bout. Un genou à plus de 3/10 ou un ménisque qui bloque : tu arrêtes l’exercice.'
       : '';
-    case 'race': return 'Pars plus lent que ton allure marathon. Marche 1 min toutes les 10 à 15 min si besoin. Rien de nouveau le jour J.';
+    case 'race': return 'Pars plus lent que ton allure marathon. Cours en continu si tout va bien, et marche dès que tu en as besoin, par exemple aux ravitaillements. Rien de nouveau le jour J.';
     default: return '';
   }
 }
@@ -455,13 +464,13 @@ function heroCard(s, isToday, afterDone) {
   const big = s.type === 'race'
     ? `<span class="n" style="font-size:clamp(64px,22vw,104px)">42,2</span><span class="u">km</span>`
     : m >= 60 ? `<span class="n">${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}</span>` : `<span class="n">${m}</span><span class="u">min</span>`;
-  const reduced = s.id === 'w23-dim' && peakReduced();
+  const reduced = s.id === PEAK_ID && peakReduced();
   return `<article class="card hero ${t.cls}" aria-label="Séance : ${esc(titleOf(s))}">
     <div class="kicker"><span>${when}</span><span class="chip">${t.label}</span></div>
     <div class="big" aria-hidden="true">${big}</div>
     <h2>${esc(titleOf(s))}</h2>
     <p class="extra"><span class="chip">${s.place}</span>${s.extra ? ` ${esc(s.extra)}` : ''}</p>
-    ${reduced ? '<p class="tip"><b>Ramenée au niveau de la semaine 22</b>, comme prévu au point de décision.</p>' : ''}
+    ${reduced ? '<p class="tip"><b>Ramenée au niveau de la semaine 23</b>, comme prévu au point de décision.</p>' : ''}
     ${tipOf(s) ? `<p class="tip">${esc(tipOf(s))}</p>` : ''}
     ${renfoSummary(s)}
     <div class="cta-row">
@@ -470,7 +479,7 @@ function heroCard(s, isToday, afterDone) {
         : `<button class="btn" data-a="toggle" data-id="${s.id}">${I.check.replace('<svg', '<svg width="24" height="24"')} C’est fait</button>`}
       ${!READONLY && !done && s.date <= TODAY ? `<button class="btn ghost small" data-a="skip" data-id="${s.id}">Je passe</button>` : ''}
       ${traceBtn(s)}
-      ${s.type === 'renfo' && s.day !== 'lun' ? `<button class="btn ghost small" data-a="goto" data-t="renfo">Voir les exercices</button>` : ''}
+      ${s.type === 'renfo' && !renfoOf(s) ? `<button class="btn ghost small" data-a="goto" data-t="renfo">Voir les exercices</button>` : ''}
     </div>
   </article>`;
 }
@@ -489,7 +498,8 @@ function alertBox(kind) {
 function contextNotes(cw) {
   let h = '';
   if (cw.n <= 8) h += `<div class="note"><b>Avant la semaine 9 (30 nov.).</b> Fais voir ton genou qui coince à l’accroupissement à un kiné ou au chirurgien, avant que les sorties dépassent 1 h.</div>`;
-  if (cw.n === 21 || cw.n === 22) h += `<div class="note"><b>Point de décision.</b> Si un genou a protesté cette semaine ou la précédente, la sortie de la semaine 23 passe de ${fmtDur(180)} à ${fmtDur(WEEKS[21].sessions.find(x => x.day === 'dim').minutes)}.</div>`;
+  if (cw.n === 21) h += `<div class="note"><b>Reprise.</b> Les 2h00 de dimanche supposent que tu as fait ta sortie de 1h30 le 14 février. Sinon, cours 1h50 et reste à 2h35 pour le pic.</div>`;
+  if (cw.n === 23 || cw.n === 24) h += `<div class="note"><b>Point de décision.</b> Si un genou proteste entre la semaine 22 et le pic, la sortie de la semaine 24 passe de ${fmtDur(BASE_WEEKS[23].sessions.find(x => x.id === PEAK_ID).minutes)} à ${fmtDur(peakFallback())}.</div>`;
   if (cw.adjusted) h += `<div class="note"><b>Semaine ajustée.</b> Les durées ont été plafonnées après ton dernier bilan.${READONLY ? '' : ` <button class="mini" data-a="adj-cancel" data-n="${cw.n}">Revenir au plan</button>`}</div>`;
   if (cw.allegee) h += `<div class="note"><b>Semaine allégée.</b> On la fait, on ne la saute pas. C’est là que tu absorbes.</div>`;
   return h;
@@ -508,7 +518,7 @@ function viewEnd() {
 function viewPlan() {
   const cw = TODAY > RACE ? null : currentWeek();
   return `<h1 class="display" style="font-size:72px">Plan</h1>
-    <p class="muted" style="margin-top:8px">26 semaines, 4 séances. Une séance ratée ne se rattrape pas.</p>
+    <p class="muted" style="margin-top:8px">26 semaines, 3 ou 4 séances. Une séance ratée ne se rattrape pas.</p>
     <div class="weeks">${WEEKS.map(w => {
       const st = weekStats(w);
       const isCur = cw && w.n === cw.n;
@@ -525,7 +535,7 @@ let selectedWeek = null;
 function viewProfile() {
   const longs = WEEKS.slice(0, 25).map(w => ({ w, s: w.sessions.find(x => x.day === 'dim') }));
   const cw = currentWeek();
-  const sel = selectedWeek || (TODAY > RACE ? 23 : cw.n > 25 ? 25 : cw.n);
+  const sel = selectedWeek || (TODAY > RACE ? 24 : cw.n > 25 ? 25 : cw.n);
   const W = 360, H = 230, pl = 26, pr = 6, pt = 24, pb = 26;
   const iw = W - pl - pr, ih = H - pt - pb;
   const step = iw / 25, bw = step * 0.66;
@@ -539,7 +549,7 @@ function viewProfile() {
     const h = (m / maxM) * ih;
     const fill = done ? 'url(#g)' : 'var(--ink)';
     const op = done ? 1 : w.allegee ? 0.14 : 0.24;
-    return `<g class="bar-hit" data-a="pick" data-n="${w.n}" tabindex="0" role="button" aria-label="Semaine ${w.n} : ${fmtDur(m)}${done ? ', faite' : ''}${w.allegee ? ', allégée' : ''}">
+    return `<g class="bar-hit" data-a="pick" data-n="${w.n}" tabindex="0" role="button" aria-label="Semaine ${w.n} : ${m ? fmtDur(m) : 'repos'}${done ? ', faite' : ''}${w.allegee ? ', allégée' : ''}">
       <rect x="${x - 2}" y="${pt}" width="${bw + 4}" height="${ih + pb - 6}" fill="transparent"/>
       <rect class="bar-r" x="${x}" y="${y(m)}" width="${bw}" height="${h}" rx="${bw / 2.4}" fill="${fill}" fill-opacity="${op}" ${w.allegee && !done ? 'stroke="var(--ink)" stroke-opacity=".5" stroke-dasharray="2 2"' : ''}/>
       ${cur ? `<path d="M${x + bw / 2 - 5} ${y(m) - 11} l5 7 l5 -7z" fill="var(--orange)"/>` : ''}
@@ -551,13 +561,13 @@ function viewProfile() {
   const prevReal = longs.slice(0, sel - 1).reverse().find(l => !l.w.allegee);
   const delta = prevReal && !sw.allegee ? Math.round((sm / minutesOf(prevReal.s) - 1) * 100) : null;
   return `<h1 class="display" style="font-size:72px">Profil</h1>
-    <p class="muted" style="margin-top:8px">Tes 25 sorties longues. La montée est lente, et les creux sont voulus.</p>
-    <div class="chart-wrap"><svg viewBox="0 0 ${W} ${H}" role="group" aria-label="Durée des sorties longues par semaine, de ${fmtDur(longs[0].s.minutes)} à ${fmtDur(180)}">
+    <p class="muted" style="margin-top:8px">Tes ${longs.filter(l => l.s.type === 'run_long').length} sorties longues. La montée est lente, et les creux sont voulus.</p>
+    <div class="chart-wrap"><svg viewBox="0 0 ${W} ${H}" role="group" aria-label="Durée des sorties longues par semaine, de ${fmtDur(longs[0].s.minutes)} à ${fmtDur(Math.max(...longs.map(l => minutesOf(l.s))))}">
       <defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="${pl}" x2="${W - pr}" y1="0" y2="0"><stop offset="0" stop-color="#E8622C"/><stop offset=".4" stop-color="#DE5FB8"/><stop offset=".7" stop-color="#7D52C3"/><stop offset="1" stop-color="#1F4BC8"/></linearGradient></defs>
       ${grid}${bars}</svg>
       <div class="detail"><p class="eyebrow">Semaine ${sw.n} · ${fmtDate(ss.date)}${sw.allegee ? ' · allégée' : ''}</p>
-        <p class="d-big" style="margin-top:6px">${fmtDur(sm).replace(' min', '')}${sm < 60 ? '<small style="font-size:18px"> min</small>' : ''}</p>
-        <p class="small muted" style="margin-top:6px">${delta !== null ? `+${delta} % par rapport à la sortie précédente.` : sw.allegee ? 'On lève le pied pour mieux repartir.' : 'Début de la montée.'}${sw.n === 23 && peakReduced() ? ' Ramenée au niveau de la semaine 22.' : ''}${sw.n === 23 ? ' C’est le pic.' : ''}</p></div>
+        <p class="d-big" style="margin-top:6px">${sm ? fmtDur(sm).replace(' min', '') : 'Repos'}${sm && sm < 60 ? '<small style="font-size:18px"> min</small>' : ''}</p>
+        <p class="small muted" style="margin-top:6px">${!sm ? 'Pas de sortie longue cette semaine.' : delta !== null ? `${delta < 0 ? '−' : '+'}${Math.abs(delta)} % par rapport à la dernière vraie sortie longue.` : sw.allegee ? 'On lève le pied pour mieux repartir.' : 'Début de la montée.'}${sw.n === 24 && peakReduced() ? ' Ramenée au niveau de la semaine 23.' : ''}${sw.n === 24 ? ' C’est le pic.' : ''}</p></div>
       <div class="legend"><span><i style="background:var(--grad)"></i>faite</span><span><i style="background:var(--ink);opacity:.24"></i>à venir</span><span><i style="border:2px dashed var(--ink);opacity:.5"></i>allégée</span><span><i style="background:var(--orange);clip-path:polygon(0 0,100% 0,50% 100%)"></i>cette semaine</span></div>
     </div>`;
 }
@@ -577,34 +587,39 @@ function viewMoreFull() {
     <p><b>Pas jusqu’à l’épuisement :</b> arrête chaque série quand tu sentirais que tu pourrais encore faire 2 répétitions propres. Si le genou fait mal (plus de 3 sur 10) ou si le ménisque se bloque, tu arrêtes l’exercice.</p>
     <h3>Séance B · vendredi soir, 10 min après la course</h3>
     <p>Hip thrust à la machine 2 × 12, machine à abducteurs assis 2 × 12 à 15, mollets à la presse 2 × 15, planche 2 × 30 s.</p>
+    <h3>Au poids du corps · semaines 19 et 20, sans salle (20 min)</h3>
+    <p>2 séries par exercice, 60 s de repos. À faire valider par ta kiné avant février.</p>
+    <ol class="exos">${EXOS_BODY.map(([n, d]) => `<li><b>2 × ${n}</b><span>${d}</span></li>`).join('')}</ol>
     <h3>À éviter, ou à valider avec le kiné</h3>
     <ul><li>Accroupissements profonds</li><li>Extension de jambe en charge</li><li>Fentes avec rotation</li><li>Sauts</li></ul>
   </div></details>
 
   <details class="acc" id="reperes"><summary>Repères</summary><div class="acc-body">
     <table class="t"><thead><tr><th>Allure</th><th>min/km</th><th>km/h</th><th>Sensation</th></tr></thead><tbody>
-      <tr><td>Facile</td><td>6:45 à 7:15</td><td>8,3 à 8,9</td><td>phrases complètes</td></tr>
-      <tr><td>Marathon</td><td>≈ 6:25</td><td>≈ 9,3</td><td>quelques mots</td></tr>
-      <tr><td>Soutenu</td><td>5:55 à 6:10</td><td>9,7 à 10,1</td><td>par bribes</td></tr></tbody></table>
-    <p class="small muted">Chiffres indicatifs : l’effort prime sur la montre. Sur tapis, pente de 1 %. Arrivée estimée vers 4h30, minutes de marche comprises.</p>
+      <tr><td>Footing facile</td><td>5:45 à 6:30</td><td>9,2 à 10,4</td><td>phrases complètes</td></tr>
+      <tr><td>Sortie longue</td><td>6:15 à 6:50</td><td>8,8 à 9,6</td><td>phrases complètes, avec de la marge</td></tr>
+      <tr><td>Marathon</td><td>≈ 6:20</td><td>≈ 9,5</td><td>quelques mots</td></tr>
+      <tr><td>Soutenu</td><td>5:20 à 5:35</td><td>10,7 à 11,3</td><td>par bribes</td></tr></tbody></table>
+    <p class="small muted">Chiffres indicatifs : l’effort prime sur la montre. Sur tapis, pente de 1 %. Arrivée estimée vers 4h30 en courant en continu à 6:20, petits ralentissements aux ravitaillements compris.</p>
     <h3>Les règles</h3>
     <ul><li>Tout se court à allure facile, sauf les blocs soutenus et allure marathon.</li>
-      <li>Sortie longue : 1 min de marche toutes les 10 à 15 min dès qu’elle dépasse 1 h, et le jour de la course si besoin.</li>
+      <li>Sortie longue de plus d’1 h : 1 min de marche toutes les 15 min jusqu’à fin janvier, toutes les 20 min en semaines 18 et 19, toutes les 30 min en semaines 21 et 22, puis seulement pour boire et manger. Si un genou proteste, tu reviens à l’étape d’avant.</li>
+      <li>Le jour de la course, la marche n’est pas programmée.</li>
       <li>Les semaines allégées ne se sautent pas.</li>
       <li>Une séance ratée ne se rattrape pas. Deux ratées : on reprend la semaine précédente.</li>
       <li>Enfant malade, rush au travail : on raccourcit, on ne compense jamais.</li>
-      <li>Semaine 22 : si un genou a protesté, le pic de la semaine 23 est ramené au niveau de la semaine 22.</li></ul>
+      <li>Semaine 23 : si un genou a protesté, le pic de la semaine 24 est ramené au niveau de la semaine 23.</li></ul>
     <h3>Signaux d’alerte</h3>
     <ul><li>Un genou qui gonfle ou fait mal plus de 2 à 3 jours après une sortie.</li><li>Un ménisque qui se bloque en courant.</li><li>Une douleur qui change ta foulée.</li></ul>
     <p>Dans ces cas, lève le pied et vois un kiné du sport avant d’allonger la sortie longue. Ces repères ne remplacent pas un avis médical.</p>
     <h3>Terrain et chaussures</h3>
     <p>Chemin ou terre pour la sortie longue quand c’est possible, tapis le reste du temps. Chaussures à changer vers 600 à 800 km.</p>
     <h3>Jour de course</h3>
-    <ul><li>Pars plus lentement que ton allure marathon sur les premiers kilomètres.</li><li>1 min de marche toutes les 10 à 15 min si besoin.</li><li>Bois et mange comme à l’entraînement, rien de nouveau.</li><li>Si un genou proteste, ralentis ou marche. Finir sans se blesser, c’est le but.</li></ul>
+    <ul><li>Pars plus lentement que ton allure marathon sur les premiers kilomètres.</li><li>Cours en continu si tout va bien. Marcher reste possible à tout moment, par exemple aux ravitaillements.</li><li>Bois et mange comme à l’entraînement, rien de nouveau.</li><li>Si un genou proteste, ralentis ou marche. Finir sans se blesser, c’est le but.</li></ul>
   </div></details>
 
   <details class="acc" id="calendrier"><summary>Calendrier</summary><div class="acc-body">
-    <p>Génère un fichier .ics avec toutes les séances : lundi et mercredi 12 h, vendredi 19 h, dimanche 9 h, marathon le 4 avril 2027 à 9 h. Ouvre-le dans l’app Calendrier de l’iPhone.</p>
+    <p>Génère un fichier .ics avec toutes les séances : lundi et mercredi 12 h, vendredi 19 h, dimanche 9 h (heure de Paris, 12 h pour les semaines 19 et 20), marathon le 4 avril 2027 à 9 h. Ouvre-le dans l’app Calendrier de l’iPhone.</p>
     <div class="btns"><button class="btn" data-a="ics">Télécharger le .ics</button></div>
   </div></details>
 
@@ -703,7 +718,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 /* ---------- Bottom sheet : ressenti des genoux ---------- */
-// Valeurs attendues d'une séance : durée du plan, distance selon les allures cibles (facile 7:00, allure marathon 6:25, soutenu 6:00 au km)
+// Valeurs attendues d'une séance : durée du plan, distance selon les allures cibles (footing 6:10, sortie longue 6:35, allure marathon 6:20, soutenu 5:30 au km)
 function expectedStats(s) {
   if (s.type === 'race') return { km: 42.2, min: 270 };
   const e = plannedRun(s);
@@ -713,7 +728,7 @@ function plannedRun(s) {
   const m = minutesOf(s); if (!m) return null;
   const b = s.title.match(/(\d+) × (\d+) min soutenu/), q = s.title.match(/dont (\d+) min allure marathon/);
   const hard = b ? b[1] * b[2] : 0, mp = q ? +q[1] : 0, easy = Math.max(0, m - hard - mp);
-  const km = (hard * 60) / 360 + (mp * 60) / 385 + (easy * 60) / 420;
+  const km = (hard * 60) / 330 + (mp * 60) / 380 + (easy * 60) / (s.type === 'run_long' ? 395 : 370);
   return { km, min: m };
 }
 let sheetKnee = null;
@@ -763,7 +778,7 @@ function buildICS() {
   const out = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Marathon27//FR', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:Marathon 2027'];
   for (const s of SESSIONS) {
     if (s.type === 'rest') continue;
-    const [hh, mm] = s.type === 'race' ? [9, 0] : HOURS[s.day];
+    const [hh, mm] = s.type === 'race' ? [9, 0] : s.hour || HOURS[s.day];
     const dur = s.type === 'race' ? 'PT5H' : `PT${Math.max(minutesOf(s) + (s.extra ? 10 : 0), 15)}M`;
     const d = s.date.replace(/-/g, '');
     const desc = [TYPES[s.type].label, s.place, s.extra].filter(Boolean).join(' · ');
@@ -983,6 +998,16 @@ const EXOS_B = [
   ['Mollets à la presse', '15 répétitions, assis à la presse, pointes de pieds sur la plateforme, montée lente', null, true],
   ['Planche', '30 s par série : le chrono enchaîne les séries, 10 s de récup entre elles', chainPlanche],
 ];
+// Sans salle ni matériel (semaines 19 et 20)
+const EXOS_BODY = [
+  ['Pont fessier sur une jambe', '10 par jambe, montée lente ; sur deux jambes si le genou tire'],
+  ['Pont talons éloignés', '10 répétitions sur deux jambes, talons plus loin des fesses, descente 3 s : pour les ischios'],
+  ['Montée sur marche basse', '8 par jambe, marche de 15 à 20 cm, bassin stable'],
+  ['Élévation de jambe, couché sur le côté', '12 à 15 par jambe, bassin fixe, mouvement lent'],
+  ['Mollets debout sur une marche', '15 répétitions, montée et descente lentes, une main au mur'],
+  ['Gainage', 'planche 30 s, puis latérale 20 s de chaque côté : le chrono enchaîne les séries, 10 s de récup entre elles', chainGainage],
+];
+const isBody = s => s.type === 'renfo' && s.title.includes('poids du corps');
 // Chrono unique pour toutes les séries : effort(s), petite récup dans la série, 10 s de récup entre les séries.
 function timerChain(sets, unit) { // unit : [[nom, secondes], ...] ; 5 s de récup entre deux efforts d'une même série
   const steps = [], names = [], ends = [];
@@ -999,6 +1024,7 @@ function timerChain(sets, unit) { // unit : [[nom, secondes], ...] ; 5 s de réc
 function chainPlanche(n) { const [st, nm, en] = timerChain(n, [['Planche', 30]]); return [['Planche', st, nm, en]]; }
 function chainGainage(n) { const [st, nm, en] = timerChain(n, [['Planche', 30], ['Latérale 1', 20], ['Latérale 2', 20]]); return [['Gainage', st, nm, en]]; }
 function renfoOf(s) {
+  if (isBody(s)) return { label: 'Renfo au poids du corps', sets: setsOf(s), rest: 60, exos: EXOS_BODY, finish: 'Terminer la séance', closes: true };
   if (s.type === 'renfo' && s.day === 'lun') return { label: 'Renfo A', sets: setsOf(s), rest: 90, exos: exosFor(s), finish: 'Terminer la séance', closes: true };
   if (s.extra) return { label: 'Renfo B', sets: 2, rest: 60, exos: EXOS_B, finish: 'Renfo terminé', closes: false };
   return null;
@@ -1208,12 +1234,14 @@ function missReminder() {
 
 /* ---------- Bilan de la semaine et ajustement ---------- */
 const DAY_SHORT = { mer: 'mer.', ven: 'ven.', dim: 'dim.' };
+// La plus longue sortie faite sur les 4 dernières semaines : une semaine allégée ne fait pas baisser la suite du plan.
 function lastDoneLong(upTo) {
-  for (let i = upTo - 1; i >= 0; i--) {
+  let best = null;
+  for (let i = upTo - 1; i >= Math.max(0, upTo - 4); i--) {
     const s = WEEKS[i].sessions.find(x => x.type === 'run_long' && isDone(x.id));
-    if (s && !(state.done[s.id].parts && state.done[s.id].parts.run === false)) return s.minutes;
+    if (s && !(state.done[s.id].parts && state.done[s.id].parts.run === false)) best = Math.max(best || 0, s.minutes);
   }
-  return null;
+  return best;
 }
 function bilanFor(w) {
   const list = w.sessions.filter(counts);
@@ -1252,8 +1280,9 @@ function bilanFor(w) {
     const nl = next.sessions.find(x => x.type === 'run_long');
     if (nl && lastLong && nl.minutes > Math.round(lastLong * 1.12)) {
       caps.dim = Math.min(caps.dim == null ? Infinity : caps.dim, Math.round(lastLong * 1.1));
-      if (!why) why = 'la sortie longue prévue dépasse de plus de 12 % ta dernière sortie longue faite (' + fmtDur(lastLong) + ')';
+      if (!why) why = 'la sortie longue prévue dépasse de plus de 12 % ta plus longue sortie des 4 dernières semaines (' + fmtDur(lastLong) + ')';
     }
+    if (next.n === 21 && nl && !isDone('w19-dim') && !(caps.dim <= 110)) { caps.dim = 110; if (!why) why = 'la sortie de 1h30 du 14 février n’a pas été faite'; }
   }
   return { total, done, partial, km, knee, wheres, lines, tone, caps, why, next };
 }
