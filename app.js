@@ -1,6 +1,6 @@
 // Marathon 27 · suivi de prépa. Site statique, progression en localStorage.
 const KEY = 'marathon27:v1';
-const APP_VERSION = '28 déc. 2026 · a'; // à changer à chaque mise en ligne : permet de voir quelle version tourne sur le téléphone
+const APP_VERSION = '28 déc. 2026 · b'; // à changer à chaque mise en ligne : permet de voir quelle version tourne sur le téléphone
 // Lien de lecture seule : ?lecture=CODE. On affiche la progression partagée, sans jamais rien écrire.
 const SHARE = (location.pathname.match(/^\/suivi\/([A-Za-z0-9-]{16,64})\/?$/) || [])[1] || new URLSearchParams(location.search).get('lecture');
 const READONLY = !!SHARE;
@@ -293,6 +293,32 @@ function tipOf(s) {
   }
 }
 
+// Séance du mercredi avec blocs : déroulé minute par minute, à programmer tel quel sur le tapis.
+const SPEED = { warm: ['Échauffement', '9,2', '6:30'], hard: ['Soutenu', '11,0', '5:27'], rest: ['Récupération', '8,5', '7:04'], mp: ['Allure marathon', '9,5', '6:19'], cool: ['Retour au calme', '9,0', '6:40'] };
+function stepsOf(s) {
+  if (s.type !== 'run_quality') return null;
+  const total = minutesOf(s), blocks = s.title.match(/(\d+) × (\d+) min soutenu/), mp = s.title.match(/dont (\d+) min allure marathon/);
+  let core, cool;
+  if (blocks) {
+    core = [];
+    for (let i = 0; i < +blocks[1]; i++) { if (i) core.push([2, 'rest']); core.push([+blocks[2], 'hard']); }
+  } else if (mp) core = [[+mp[1], 'mp']];
+  else return null;
+  const left = total - core.reduce((a, c) => a + c[0], 0);
+  cool = blocks ? left - Math.round(left * 0.65) : 10;
+  return [[left - cool, 'warm'], ...core, [cool, 'cool']];
+}
+function stepsList(s) {
+  const steps = stepsOf(s);
+  if (!steps) return '';
+  let at = 0;
+  return `<ol class="steps">${steps.map(([min, k]) => {
+    const [label, kmh, pace] = SPEED[k], from = at;
+    at += min;
+    return `<li class="${k === 'hard' || k === 'mp' ? 'work' : ''}"><b class="dur">${min} min</b><span><span class="lab">${label}</span><span class="from">de ${from} à ${at} min</span></span><span class="spd"><b>${kmh} km/h</b><span>${pace}/km</span></span></li>`;
+  }).join('')}</ol><p class="steps-note">${s.place === 'tapis' ? 'Pente 1 % du début à la fin. ' : ''}Si c’est trop dur ou si un genou proteste, baisse la vitesse.</p>`;
+}
+
 /* ---------- Rendu : briques ---------- */
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const kneeTag = id => {
@@ -346,7 +372,8 @@ function sessionRow(s, opts = {}) {
   } else {
     const pr = state.pt[s.id];
     const prog = pr && !done && !skipped ? `<span class="stats-line">${pr.run === 'd' ? 'Course faite' : pr.run === 's' ? 'Course passée' : 'Course à faire'} · ${pr.renfo === 'd' ? 'renfo fait' : pr.renfo === 's' ? 'renfo passé' : 'renfo à faire'}</span>` : '';
-    main = `<div>${rowText(s, skipped)}${prog}${traceLink(s)}</div>`;
+    const plan = !skipped && stepsOf(s) ? `<details class="steps-more" id="steps-${s.id}"><summary>Voir le déroulé</summary>${stepsList(s)}</details>` : '';
+    main = `<div>${rowText(s, skipped)}${prog}${plan}${traceLink(s)}</div>`;
   }
   const passed = !done && skipped;
   const acts = READONLY
@@ -471,7 +498,7 @@ function heroCard(s, isToday, afterDone) {
     <h2>${esc(titleOf(s))}</h2>
     <p class="extra"><span class="chip">${s.place}</span>${s.extra ? ` ${esc(s.extra)}` : ''}</p>
     ${reduced ? '<p class="tip"><b>Ramenée au niveau de la semaine 23</b>, comme prévu au point de décision.</p>' : ''}
-    ${tipOf(s) ? `<p class="tip">${esc(tipOf(s))}</p>` : ''}
+    ${stepsOf(s) ? stepsList(s) : tipOf(s) ? `<p class="tip">${esc(tipOf(s))}</p>` : ''}
     ${renfoSummary(s)}
     <div class="cta-row">
       ${READONLY ? '' : done
