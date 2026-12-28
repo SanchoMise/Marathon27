@@ -1,6 +1,6 @@
 // Marathon 27 · suivi de prépa. Site statique, progression en localStorage.
 const KEY = 'marathon27:v1';
-const APP_VERSION = '28 déc. 2026 · b'; // à changer à chaque mise en ligne : permet de voir quelle version tourne sur le téléphone
+const APP_VERSION = '28 déc. 2026 · c'; // à changer à chaque mise en ligne : permet de voir quelle version tourne sur le téléphone
 // Lien de lecture seule : ?lecture=CODE. On affiche la progression partagée, sans jamais rien écrire.
 const SHARE = (location.pathname.match(/^\/suivi\/([A-Za-z0-9-]{16,64})\/?$/) || [])[1] || new URLSearchParams(location.search).get('lecture');
 const READONLY = !!SHARE;
@@ -280,8 +280,8 @@ function tipOf(s) {
   switch (s.type) {
     case 'run_easy': return s.title.includes('très facile')
       ? 'Très facile, pour garder des jambes fraîches. Pente 1 % sur le tapis.'
-      : 'Allure facile : tu peux parler en phrases complètes. 5:45 à 6:30 au km, 9,2 à 10,4 km/h' + (s.place === 'tapis' ? ', pente 1 %.' : '. Tôt le matin s’il fait chaud, et sans regarder la montre.');
-    case 'run_quality': return 'Échauffement tranquille, puis les blocs à l’effort « par bribes » (5:20 à 5:35 au km, 10,7 à 11,3 km/h) ou à l’allure marathon (≈ 6:20, 9,5 km/h). Retour au calme facile.';
+      : 'Allure facile : tu peux parler en phrases complètes. 5:45 à 6:30 au km' + (s.place === 'tapis' ? ', pente 1 %.' : '. Tôt le matin s’il fait chaud, et sans regarder la montre.');
+    case 'run_quality': return 'Échauffement tranquille, puis les blocs à l’effort « par bribes » (5:20 à 5:35 au km) ou à l’allure marathon (≈ 6:20 au km). Retour au calme facile.';
     case 'run_long': return m > 60
       ? `Plus lent que tes footings : 6:15 à 6:50 au km. ${walkTip(s)} Chemin ou terre si possible.`
       : 'Allure facile, sur chemin ou terre si possible. Tu t’arrêtes là où le plan s’arrête.';
@@ -294,7 +294,7 @@ function tipOf(s) {
 }
 
 // Séance du mercredi avec blocs : déroulé minute par minute, à programmer tel quel sur le tapis.
-const SPEED = { warm: ['Échauffement', '9,2', '6:30'], hard: ['Soutenu', '11,0', '5:27'], rest: ['Récupération', '8,5', '7:04'], mp: ['Allure marathon', '9,5', '6:19'], cool: ['Retour au calme', '9,0', '6:40'] };
+const SPEED = { warm: ['Échauffement', '6:30'], hard: ['Soutenu', '5:27'], rest: ['Récupération', '7:04'], mp: ['Allure marathon', '6:19'], cool: ['Retour au calme', '6:40'] };
 function stepsOf(s) {
   if (s.type !== 'run_quality') return null;
   const total = minutesOf(s), blocks = s.title.match(/(\d+) × (\d+) min soutenu/), mp = s.title.match(/dont (\d+) min allure marathon/);
@@ -313,10 +313,10 @@ function stepsList(s) {
   if (!steps) return '';
   let at = 0;
   return `<ol class="steps">${steps.map(([min, k]) => {
-    const [label, kmh, pace] = SPEED[k], from = at;
+    const [label, pace] = SPEED[k], from = at;
     at += min;
-    return `<li class="${k === 'hard' || k === 'mp' ? 'work' : ''}"><b class="dur">${min} min</b><span><span class="lab">${label}</span><span class="from">de ${from} à ${at} min</span></span><span class="spd"><b>${kmh} km/h</b><span>${pace}/km</span></span></li>`;
-  }).join('')}</ol><p class="steps-note">${s.place === 'tapis' ? 'Pente 1 % du début à la fin. ' : ''}Si c’est trop dur ou si un genou proteste, baisse la vitesse.</p>`;
+    return `<li class="${k === 'hard' || k === 'mp' ? 'work' : ''}"><b class="dur">${min} min</b><span><span class="lab">${label}</span><span class="from">de ${from} à ${at} min</span></span><span class="spd"><b>${pace}/km</b></span></li>`;
+  }).join('')}</ol><p class="steps-note">${s.place === 'tapis' ? 'Pente 1 % du début à la fin. ' : ''}Si c’est trop dur ou si un genou proteste, ralentis.</p>`;
 }
 
 /* ---------- Rendu : briques ---------- */
@@ -622,11 +622,11 @@ function viewMoreFull() {
   </div></details>
 
   <details class="acc" id="reperes"><summary>Repères</summary><div class="acc-body">
-    <table class="t"><thead><tr><th>Allure</th><th>min/km</th><th>km/h</th><th>Sensation</th></tr></thead><tbody>
-      <tr><td>Footing facile</td><td>5:45 à 6:30</td><td>9,2 à 10,4</td><td>phrases complètes</td></tr>
-      <tr><td>Sortie longue</td><td>6:15 à 6:50</td><td>8,8 à 9,6</td><td>phrases complètes, avec de la marge</td></tr>
-      <tr><td>Marathon</td><td>≈ 6:20</td><td>≈ 9,5</td><td>quelques mots</td></tr>
-      <tr><td>Soutenu</td><td>5:20 à 5:35</td><td>10,7 à 11,3</td><td>par bribes</td></tr></tbody></table>
+    <table class="t"><thead><tr><th>Allure</th><th>min/km</th><th>Sensation</th></tr></thead><tbody>
+      <tr><td>Footing facile</td><td>5:45 à 6:30</td><td>phrases complètes</td></tr>
+      <tr><td>Sortie longue</td><td>6:15 à 6:50</td><td>phrases complètes, avec de la marge</td></tr>
+      <tr><td>Marathon</td><td>≈ 6:20</td><td>quelques mots</td></tr>
+      <tr><td>Soutenu</td><td>5:20 à 5:35</td><td>par bribes</td></tr></tbody></table>
     <p class="small muted">Chiffres indicatifs : l’effort prime sur la montre. Sur tapis, pente de 1 %. Arrivée estimée vers 4h30 en courant en continu à 6:20, petits ralentissements aux ravitaillements compris.</p>
     <h3>Les règles</h3>
     <ul><li>Tout se court à allure facile, sauf les blocs soutenus et allure marathon.</li>

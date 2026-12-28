@@ -414,7 +414,6 @@ button.rx-sum:active { transform: scale(.985); }
 .steps .from { display: block; font-size: 12px; opacity: .75; }
 .steps .spd { text-align: right; white-space: nowrap; }
 .steps .spd b { display: block; font-size: 17px; }
-.steps .spd span { font-size: 12px; opacity: .75; }
 .steps-note { margin: 8px 0 0; font-size: 13px; opacity: .8; }
 .steps-more summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; font-size: 15px; cursor: pointer; text-decoration: underline; }
 .steps-more .steps { margin-top: 0; }
