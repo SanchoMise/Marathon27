@@ -365,12 +365,22 @@ export async function removePoint(r, i, signal) {
 
 /* ---------- GPX ---------- */
 const xml = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// Un point tous les 10 m au plus : avec de longs vides entre deux virages, Komoot coupe en ligne droite ou change de rue.
+export function dense(c, step = 10) {
+  const o = [c[0]];
+  for (let i = 1; i < c.length; i++) {
+    const a = c[i - 1], b = c[i], n = Math.ceil(dist(a, b) / step);
+    for (let k = 1; k < n; k++) o.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]);
+    o.push(b);
+  }
+  return o;
+}
 export function toGpx(c, name) {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <gpx version="1.1" creator="Marathon 27" xmlns="http://www.topografix.com/GPX/1/1">
 <metadata><name>${xml(name)}</name><copyright author="OpenStreetMap contributors"><license>https://www.openstreetmap.org/copyright</license></copyright></metadata>
 <trk><name>${xml(name)}</name><type>running</type><trkseg>
-${c.map(p => `<trkpt lat="${p[1].toFixed(6)}" lon="${p[0].toFixed(6)}"></trkpt>`).join('\n')}
+${dense(c).map(p => `<trkpt lat="${p[1].toFixed(6)}" lon="${p[0].toFixed(6)}"></trkpt>`).join('\n')}
 </trkseg></trk>
 </gpx>`;
 }
