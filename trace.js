@@ -11,6 +11,8 @@ const COLORS = ['#C2410C', '#2C55E0', '#7F57D3'];
 const USUAL = 'marathon27:traces', START = 'marathon27:depart';
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
+// Marche de fin : la course s'arrête 2 à 3 min à pied avant le départ. Distance, durée et GPX ne comptent que la course.
+const WALK = 'marathon27:marche', WALK_M = 210;
 const okPt = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
 const loadUsual = () => { const l = read(USUAL, []); return Array.isArray(l) ? l.filter(u => u && u.name && Array.isArray(u.c) && u.c.length > 1 && u.c.every(okPt)) : []; };
 
@@ -31,7 +33,7 @@ export async function openTrace(session) {
   await assets();
   close();
   const start = read(START, null), usual = loadUsual();
-  S = { s: session, step: 'setup', km: session.km, pace: session.pace, start: okPt(start) ? start : null, startLabel: okPt(start) ? 'Dernier départ utilisé' : '', usual, off: new Set(), found: [], sel: 0, r: null, hist: [], note: '' };
+  S = { s: session, step: 'setup', km: session.km, pace: session.pace, start: okPt(start) ? start : null, startLabel: okPt(start) ? 'Dernier départ utilisé' : '', usual, walk: read(WALK, { on: true }).on, off: new Set(), offG: new Set(), found: [], sel: 0, r: null, hist: [], note: '' };
   root = document.createElement('div');
   root.className = 'trace'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-labelledby', 'tr-t');
   root.innerHTML = `<header class="tr-head"><div><h2 id="tr-t" tabindex="-1">Tracer ma séance</h2><p>${esc(session.title)}</p></div><button type="button" class="tr-x" data-t="close" aria-label="Fermer">✕</button></header>
@@ -84,25 +86,33 @@ const field = (n, label, v, mode) => `<label class="fld"><span>${label}</span><i
 function setup() {
   return `<div class="flds">${field('km', 'Distance (km)', fr(S.km), 'decimal')}${field('min', 'Durée (min)', Math.round(S.km * S.pace / 60), 'text')}${field('pace', 'Allure (/km)', fmtPace(S.pace), 'text')}</div>
     ${S.s.quality ? '<p class="small muted">Séance fractionnée : distance totale estimée, échauffement et retour au calme compris. Tu peux la changer.</p>' : ''}
+    <label class="tr-walk"><input type="checkbox" id="tr-walk" ${S.walk ? 'checked' : ''}><span><b>Finir en marchant</b><br><small class="muted">La course s’arrête quelques minutes à pied avant le départ.</small></span></label>
     <h3 class="sh-h">Départ</h3>
     <p class="tr-start">${S.start ? esc(S.startLabel) : S.usual.length ? 'Celui de tes tracés habituels, ou choisis un point.' : 'Choisis un départ, ou touche la carte.'}</p>
     <div class="tr-row"><button type="button" class="btn line small" data-t="locate">Ma position</button>${S.start && S.usual.length ? '<button type="button" class="btn line small" data-t="nostart">Départ habituel</button>' : ''}</div>
     <form id="tr-addr" class="tr-addr"><label class="fld"><span>Adresse</span><input name="q" autocomplete="street-address" enterkeyhint="search" placeholder="12 rue…, ville"></label><button class="btn line small">Chercher</button></form><div id="tr-hits"></div>
     <h3 class="sh-h">Tracés habituels</h3>
-    ${S.usual.length ? `<p class="small muted">Utilisés en priorité, puis allongés ou raccourcis selon la séance.</p>${S.usual.map((u, i) => `<div class="tr-usual"><label><input type="checkbox" data-u="${i}" ${S.off.has(i) ? '' : 'checked'}><span><b>${esc(u.name)}</b> · ${fr(E.lineLen(u.c) / 1000)} km</span></label><button type="button" class="mini" data-t="del" data-i="${i}" aria-label="Supprimer ${esc(u.name)}">Supprimer</button></div>`).join('')}` : '<p class="small muted">Aucun pour l’instant. Un parcours te plaît ? Garde-le depuis l’écran « Modifier ».</p>'}
+    ${S.usual.length ? `<p class="small muted">Utilisés en priorité, selon la distance de la séance.</p>${groups().map(g => { const l = S.usual.filter(u => u.g === g && !u.out).map(u => (E.lineLen(u.c) - walkM(u)) / 1000); return `<div class="tr-usual"><label><input type="checkbox" data-g="${esc(g)}" ${S.offG.has(g) ? '' : 'checked'}><span><b>${esc(g)}</b> · ${l.length ? `${l.length} boucles de ${fr(Math.min(...l))} à ${fr(Math.max(...l))} km` : 'aller-retour'}</span></label><button type="button" class="mini" data-t="delg" data-g="${esc(g)}" aria-label="Supprimer ${esc(g)}">Supprimer</button></div>`; }).join('')}${S.usual.map((u, i) => u.g ? '' : `<div class="tr-usual"><label><input type="checkbox" data-u="${i}" ${S.off.has(i) ? '' : 'checked'}><span><b>${esc(u.name)}</b> · ${fr((E.lineLen(u.c) - walkM()) / 1000)} km</span></label><button type="button" class="mini" data-t="del" data-i="${i}" aria-label="Supprimer ${esc(u.name)}">Supprimer</button></div>`).join('')}` : '<p class="small muted">Aucun pour l’instant. Un parcours te plaît ? Garde-le depuis l’écran « Modifier ».</p>'}
     <label class="btn line small tr-file">Importer un GPX<input type="file" id="tr-gpx"></label>
-    <div class="tr-go"><button type="button" class="btn block" data-t="search">Proposer 3 boucles</button></div>`;
+    <div class="tr-go"><button type="button" class="btn block" data-t="search">Proposer 3 parcours</button></div>`;
 }
+const groups = () => [...new Set(S.usual.map(u => u.g).filter(Boolean))];
+const active = () => S.usual.filter((u, i) => (u.g ? !S.offG.has(u.g) : !S.off.has(i)));
+const walkM = u => (S.walk ? (u && u.w) || WALK_M : 0); // un parcours importé peut fixer sa propre marche
+const runLine = r => E.splitEnd(E.coords(r), walkM(r));
+const runKm = r => E.lineLen(runLine(r)[0]) / 1000;
+const fmtWalk = m => `environ ${Math.max(1, Math.round(m / 83))} min`;
 const major = x => (x.major == null ? 'grands axes non vérifiés' : `grands axes : ${Math.round(x.major * 100)} %`);
 function list() {
-  return `<div class="tr-cards">${S.found.map((x, i) => `<button type="button" class="tr-card" data-t="pick" data-i="${i}" aria-pressed="${i === S.sel}" style="--c:${COLORS[i]}"><i aria-hidden="true"></i><span><b>${fr(E.length(x.r) / 1000)} km · ${fmtMin(E.length(x.r) / 1000 * S.pace / 60)}</b>
-      <small>${x.usual ? `${esc(x.usual)}, ${x.how}` : 'Boucle nouvelle'} · ${major(x)}${x.away > 100 ? ` · passe à ${Math.round(x.away / 50) * 50} m de ton départ` : ''}</small></span></button>`).join('')}</div>
+  return `<div class="tr-cards">${S.found.map((x, i) => `<button type="button" class="tr-card" data-t="pick" data-i="${i}" aria-pressed="${i === S.sel}" style="--c:${COLORS[i]}"><i aria-hidden="true"></i><span><b>${fr(runKm(x.r))} km · ${fmtMin(runKm(x.r) * S.pace / 60)}</b>
+      <small>${x.usual ? [esc(x.usual), x.how].filter(Boolean).join(', ') : 'Boucle nouvelle'}${x.mine ? '' : ` · ${major(x)}`}${x.away > 100 ? ` · passe à ${Math.round(x.away / 50) * 50} m de ton départ` : ''}</small></span></button>`).join('')}</div>
     <p class="small muted">${S.note}</p>
-    <div class="tr-go"><button type="button" class="btn block" data-t="edit">Choisir ce parcours</button><div class="tr-row"><button type="button" class="btn line small" data-t="search">Autres boucles</button><button type="button" class="btn line small" data-t="setup">Réglages</button></div></div>`;
+    <div class="tr-go"><button type="button" class="btn block" data-t="edit">Choisir ce parcours</button><div class="tr-row"><button type="button" class="btn line small" data-t="fresh">Autres boucles</button><button type="button" class="btn line small" data-t="setup">Réglages</button></div></div>`;
 }
 function edit() {
-  const km = E.length(S.r) / 1000, gap = (km * S.pace) / (S.s.km * S.s.pace) - 1, over = E.overlap(E.coords(S.r));
+  const km = runKm(S.r), gap = (km * S.pace) / (S.s.km * S.s.pace) - 1, over = E.overlap(E.coords(S.r));
   return `<div class="tr-stats"><p><b>${fr(km, 2)}</b> km</p><p><b>${fmtMin(km * S.pace / 60)}</b> à ${fmtPace(S.pace)}/km</p></div>
+    ${runLine(S.r)[1] ? `<p class="small muted">Puis ${Math.round(walkM(S.r) / 10) * 10} m de marche jusqu’au départ (${fmtWalk(walkM(S.r))}), non comptés ni envoyés à Komoot.</p>` : ''}
     ${gap > .1 ? `<p class="tr-warn">Plus long que la séance prévue (+${Math.round(gap * 100)} %). Raccourcis-le pour ménager tes genoux.</p>` : ''}
     ${S.hist.length && over > .08 ? '<p class="small muted">Ce parcours repasse en partie au même endroit.</p>' : ''}
     <p class="small muted">Glisse un point pour le déplacer. Touche le tracé pour en ajouter un, touche un point pour le retirer.</p>
@@ -115,22 +125,29 @@ function line(c, color, w, on) {
   const p = c.map(ll), out = [L.polyline(p, { color: '#fff', weight: w + 4, opacity: on ? .95 : .5, interactive: false }), L.polyline(p, { color, weight: w, opacity: on ? 1 : .55, interactive: false })];
   out.forEach(o => o.addTo(layer)); return out[1];
 }
+function route(r, color, w, on) { // la course en trait plein, la marche de fin en pointillé
+  const [run, walk] = runLine(r);
+  if (walk && on) L.polyline(walk.map(ll), { color, weight: 4, dashArray: '1 8', interactive: false }).addTo(layer);
+  const l = line(run, color, w, on);
+  if (walk && on) L.circleMarker(ll(walk[0]), { radius: 7, color: '#fff', weight: 3, fillColor: color, fillOpacity: 1, interactive: false }).addTo(layer);
+  return l;
+}
 function draw(fit) {
   layer.clearLayers();
   let b = null; const ext = l => { b = b ? b.extend(l.getBounds()) : L.latLngBounds(l.getBounds().getSouthWest(), l.getBounds().getNorthEast()); };
   if (S.step === 'setup') {
-    S.usual.forEach((u, i) => { if (!S.off.has(i)) ext(line(u.c, '#46527F', 4, true)); });
+    active().forEach(u => ext(line(u.c, '#46527F', 4, true)));
     if (S.start) {
       const m = L.marker(ll(S.start), { icon: icon('start', 'D'), draggable: true, title: 'Départ', alt: 'Départ' }).addTo(layer);
       m.on('dragend', () => { const q = m.getLatLng(); setStart([q.lng, q.lat], 'Point choisi sur la carte'); });
       if (fit) return void map.setView(ll(S.start), 14);
     }
   } else if (S.step === 'list') {
-    S.found.map((x, i) => i).sort((p, q) => (p === S.sel) - (q === S.sel)).forEach(i => ext(line(E.coords(S.found[i].r), COLORS[i], i === S.sel ? 6 : 4, i === S.sel)));
+    S.found.map((x, i) => i).sort((p, q) => (p === S.sel) - (q === S.sel)).forEach(i => ext(route(S.found[i].r, COLORS[i], i === S.sel ? 6 : 4, i === S.sel)));
     L.marker(ll(S.found[S.sel].r.pts[0]), { icon: icon('start', 'D'), interactive: false, keyboard: false }).addTo(layer);
   } else {
     const c = E.coords(S.r);
-    ext(line(c, COLORS[0], 6, true));
+    ext(route(S.r, COLORS[0], 6, true));
     L.polyline(c.map(ll), { weight: 34, opacity: 0, bubblingMouseEvents: false }).addTo(layer).on('click', e => { if (job) return; const r = E.addPoint(S.r, [e.latlng.lng, e.latlng.lat]); if (r) { change(r); say('Point ajouté : glisse-le où tu veux.'); } });
     S.r.pts.forEach((p, i) => {
       const m = L.marker(ll(p), { icon: icon(i ? 'via' : 'start', i ? '' : 'D'), draggable: true, title: i ? `Point ${i}` : 'Départ', alt: i ? `Point ${i}, toucher pour retirer` : 'Départ', zIndexOffset: i ? 0 : 500 }).addTo(layer);
@@ -150,7 +167,7 @@ async function recalc(fn) {
   await run(async sig => { const r = await fn(sig); if (S.step !== 'edit') return; change(r); say(''); });
   if (root && S.step === 'edit') draw(); // en cas d'échec, le point revient à sa place
 }
-const file = () => new File([E.toGpx(E.coords(S.r), `Marathon 27 · ${fr(E.length(S.r) / 1000)} km`)], `marathon27-${S.s.date}-${(E.length(S.r) / 1000).toFixed(1).replace('.', '-')}km.gpx`, { type: 'application/gpx+xml' });
+const file = () => new File([E.toGpx(runLine(S.r)[0], `Marathon 27 · ${fr(runKm(S.r))} km`)], `marathon27-${S.s.date}-${(runKm(S.r)).toFixed(1).replace('.', '-')}km.gpx`, { type: 'application/gpx+xml' });
 function shareable() { // l'iPhone peut refuser un type et en accepter un autre
   const f = file();
   for (const type of [f.type, 'application/xml', 'text/xml', 'application/octet-stream', 'text/plain']) { const g = new File([f], f.name, { type }); try { if (navigator.share && navigator.canShare && navigator.canShare({ files: [g] })) return g; } catch (e) { /* type suivant */ } }
@@ -186,13 +203,17 @@ const ACT = {
   nostart() { S.start = null; try { localStorage.removeItem(START); } catch (e) { /* ignoré */ } paint(true); },
   hit(el) { const h = S.hits[+el.dataset.i]; setStart(h.p, h.label); map.setView(ll(h.p), 15); },
   del(el) { const i = +el.dataset.i; if (!confirm(`Supprimer « ${S.usual[i].name} » ?`)) return; S.usual.splice(i, 1); S.off.clear(); write(USUAL, S.usual); paint(false); },
-  search() {
-    const usual = S.usual.filter((_, i) => !S.off.has(i));
-    if (!S.start && !usual.length) return say('Choisis d’abord un départ : ta position, une adresse ou un point sur la carte.', true);
+  delg(el) { const g = el.dataset.g; if (!confirm(`Supprimer tous les parcours « ${g} » ?`)) return; S.usual = S.usual.filter(u => u.g !== g); S.off.clear(); write(USUAL, S.usual); paint(false); },
+  fresh() { ACT.search(null, true); },
+  search(el, fresh) {
+    const all = active(), own = fresh ? [] : E.ready({ start: S.start, km: S.km, walk: walkM, usual: all, quality: S.s.quality, long: S.s.long });
+    if (own.length) { stop(); S.found = own; S.sel = 0; S.note = ''; S.step = 'list'; say(''); return paint(true); }
+    const usual = fresh ? all.filter(u => !u.g) : all, start = S.start || (fresh && all.length ? all[0].c[0] : null);
+    if (!start && !usual.length) return say('Choisis d’abord un départ : ta position, une adresse ou un point sur la carte.', true);
     run(async sig => {
       $('#tr-panel').innerHTML = '<p class="small muted">Entre 5 et 40 secondes : le service gratuit accepte une demande par seconde.</p><div class="tr-go"><button type="button" class="btn line block" data-t="stop">Arrêter</button></div>';
       let res;
-      try { res = await E.search({ start: S.start, km: S.km, usual, onStep: say, signal: sig }); } catch (e) { if (root && !sig.aborted) { S.step = 'setup'; paint(false); } throw e; }
+      try { res = await E.search({ start, km: S.km + walkM() / 1000, usual, onStep: say, signal: sig }); } catch (e) { if (root && !sig.aborted) { S.step = 'setup'; paint(false); } throw e; }
       if (!root || sig.aborted) return;
       if (!res.list.length) { S.step = 'setup'; paint(false); say('Aucune boucle correcte ici. Change un peu la distance ou le départ.', true); return; }
       S.found = res.list; S.sel = 0; S.note = summary(res); S.step = 'list'; say(''); paint(true);
@@ -204,8 +225,8 @@ const ACT = {
   back() { if (S.hist.length && !confirm('Abandonner tes modifications ?')) return; S.hist = []; S.step = 'list'; say(''); paint(true); },
   undo() { if (job || !S.hist.length) return; S.r = S.hist.pop(); say(''); paint(false); },
   keep() {
-    const name = (prompt('Nom de ce tracé habituel', `Boucle de ${fr(E.length(S.r) / 1000)} km`) || '').trim().slice(0, 40);
-    if (name) addUsual(name, E.coords(S.r));
+    const name = (prompt('Nom de ce tracé habituel', `Boucle de ${fr(runKm(S.r))} km`) || '').trim().slice(0, 40);
+    if (name) addUsual(name, E.coords(S.r), S.r.w);
   },
   download() { download(); $('#tr-help').hidden = false; },
   async share() {
@@ -215,9 +236,14 @@ const ACT = {
     catch (e) { say(e.name === 'AbortError' ? '' : 'Le partage a échoué. Utilise « Télécharger le GPX ».', e.name !== 'AbortError'); }
   },
 };
-function addUsual(name, c) {
-  if (S.usual.length >= 20) { say('20 tracés habituels au maximum : supprimes-en un.', true); return false; }
-  const next = [...S.usual, { name, c: c.map(p => [+p[0].toFixed(5), +p[1].toFixed(5)]) }];
+function addGroup(l) { // réimporter un groupe remplace l'ancien
+  const gs = new Set(l.map(u => u.g)), next = [...S.usual.filter(u => !gs.has(u.g)), ...l.slice(0, 60)];
+  if (!write(USUAL, next)) { say('Impossible de l’enregistrer sur ce téléphone.', true); return; }
+  S.usual = next; S.off.clear(); gs.forEach(g => S.offG.delete(g)); paint(true); say(`${[...gs].join(', ')} : ${Math.min(l.length, 60)} parcours gardés sur ce téléphone.`);
+}
+function addUsual(name, c, w) {
+  if (S.usual.filter(u => !u.g).length >= 20) { say('20 tracés habituels au maximum : supprimes-en un.', true); return false; }
+  const next = [...S.usual, { name, w, c: c.map(p => [+p[0].toFixed(5), +p[1].toFixed(5)]) }];
   if (!write(USUAL, next)) { say('Impossible de l’enregistrer sur ce téléphone.', true); return false; }
   S.usual = next; say(`« ${name} » est gardé sur ce téléphone.`); return true;
 }
@@ -239,11 +265,14 @@ function onSubmit(e) {
 }
 function onChange(e) {
   const t = e.target;
+  if (t.id === 'tr-walk') { S.walk = t.checked; write(WALK, { on: S.walk }); return paint(false); }
+  if (t.dataset.g !== undefined) { t.checked ? S.offG.delete(t.dataset.g) : S.offG.add(t.dataset.g); return draw(true); }
   if (t.dataset.u !== undefined) { t.checked ? S.off.delete(+t.dataset.u) : S.off.add(+t.dataset.u); return draw(true); }
   if (t.id === 'tr-gpx') {
     const f = t.files[0]; if (!f) return;
     return void run(async sig => {
-      const g = E.parseGpx(await f.text()), k = await E.closeLine(g.c, sig); if (!root) return;
+      const l = E.parseGpx(await f.text()), g = l[0]; if (g.g) return void addGroup(l);
+      const k = await E.closeLine(g.c, sig); if (!root) return;
       if (addUsual(g.name || f.name.replace(/\.gpx$/i, '').slice(0, 40) || 'Tracé', k.c)) { paint(false); draw(true); if (k.added) say(`Tracé ajouté, avec ${Math.round(k.added)} m pour revenir au départ.`); }
     });
   }

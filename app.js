@@ -1,6 +1,6 @@
 // Marathon 27 · suivi de prépa. Site statique, progression en localStorage.
 const KEY = 'marathon27:v1';
-const APP_VERSION = '28 déc. 2026 · c'; // à changer à chaque mise en ligne : permet de voir quelle version tourne sur le téléphone
+const APP_VERSION = '30 déc. 2026 · a'; // à changer à chaque mise en ligne : permet de voir quelle version tourne sur le téléphone
 // Lien de lecture seule : ?lecture=CODE. On affiche la progression partagée, sans jamais rien écrire.
 const SHARE = (location.pathname.match(/^\/suivi\/([A-Za-z0-9-]{16,64})\/?$/) || [])[1] || new URLSearchParams(location.search).get('lecture');
 const READONLY = !!SHARE;
@@ -878,7 +878,7 @@ const actions = {
   trace: async el => {
     const s = SESSIONS.find(x => x.id === el.dataset.id), e = s && plannedRun(s); if (!e) return;
     el.disabled = true;
-    try { await (await import('/trace.js')).openTrace({ title: `${titleOf(s)} · ${fmtDate(s.date)}`, date: s.date, km: e.km, pace: e.min * 60 / e.km, quality: s.type === 'run_quality' }); }
+    try { await (await import('/trace.js')).openTrace({ title: `${titleOf(s)} · ${fmtDate(s.date)}`, date: s.date, km: e.km, pace: e.min * 60 / e.km, quality: s.type === 'run_quality', long: s.type === 'run_long' }); }
     catch (err) { console.error(err); alert('Le tracé a besoin d’une connexion. Réessaie avec du réseau.'); }
     el.disabled = false;
   },

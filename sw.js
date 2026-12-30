@@ -1,6 +1,6 @@
 // Hors ligne : l'app (page, styles, scripts, plan, icônes, polices vues) est gardée en mémoire.
 // Réseau d'abord avec un délai court (3,5 s), puis copie en mémoire : en mode avion ou avec un mauvais réseau, l'accueil s'affiche quand même.
-const V = 'm27-v6';
+const V = 'm27-v7';
 const SHELL = ['/', '/index.html', '/styles.css', '/app.js', '/trace.js', '/trace-engine.js', '/trace.css', '/vendor/leaflet/leaflet.js', '/vendor/leaflet/leaflet.css', '/plan.json', '/manifest.webmanifest',
   '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png', '/icons/favicon-32.png', '/icons/favicon-16.png', '/favicon.ico'];
 const WAIT = 3500;

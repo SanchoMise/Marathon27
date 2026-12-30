@@ -270,6 +270,28 @@ async function adapt(u, km, start, budget, signal, want) {
 }
 const fmt = m => (m < 950 ? `${Math.round(m / 50) * 50} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`);
 
+/* ---------- Parcours préparés ---------- */
+// Coupe la fin d'un parcours : [partie courue, marche jusqu'au départ].
+export function splitEnd(c, m) {
+  const s = cumul(c), L = s[s.length - 1];
+  return m > 0 && L > m * 3 ? [slice(c, s, 0, L - m), slice(c, s, L - m, L)] : [c, null];
+}
+// Aller-retour sur la même ligne : demi-tour à la moitié de la distance voulue.
+export function outBack(c, km) {
+  const s = cumul(c), half = km * 500;
+  if (half > s[s.length - 1] * (1 + TOL)) return null;
+  const go = slice(c, s, 0, Math.min(half, s[s.length - 1]));
+  return fromLegs([go, go.slice().reverse()]);
+}
+// Parcours déjà à la bonne distance, sans rien demander au réseau : le plus proche d'abord.
+// Fractionné : l'aller-retour passe en tête. Sortie longue : les boucles longues passent en tête ; ailleurs, elles passent après les autres.
+export function ready({ start, km, usual, quality, long, walk = () => 0 }) { // walk(u) : mètres de marche à la fin
+  const own = usual.filter(u => !start || dist(u.c[0], start) <= 400), D = km * 1000;
+  const loops = own.filter(u => u.g && !u.out).map(u => ({ r: { ...fromLine(u.c), w: u.w }, m: length(fromLine(u.c)) - walk(u), usual: u.name, how: '', mine: true, far: !!u.long })).filter(x => Math.abs(x.m / D - 1) <= TOL).sort((a, b) => (a.far !== b.far ? (a.far === !!long ? -1 : 1) : Math.abs(a.m - D) - Math.abs(b.m - D)));
+  const backs = own.filter(u => u.out).map(u => ({ r: outBack(u.c, km + walk(u) / 1000), usual: u.name, how: `demi-tour à ${fmt((D + walk(u)) / 2)}`, mine: true })).filter(x => x.r);
+  return (quality ? [...backs, ...loops] : [...loops, ...backs]).slice(0, 3);
+}
+
 /* ---------- Recherche ---------- */
 const similar = (a, b) => { const s = samples(coords(a), 100); return s.filter(x => nearest(coords(b), x.p).m < 40).length / s.length > .85; };
 // Tracés habituels d'abord, puis boucles nouvelles pour compléter jusqu'à 3.
@@ -280,7 +302,7 @@ export async function search({ start, km, usual = [], onStep = () => {}, signal 
     try { onStep('Je vérifie les grands axes…'); const roads = await majorRoads(list.map(x => coords(x.r)), signal); list.forEach(x => { x.major = majorShare(coords(x.r), roads); if (x.base) x.baseMajor = majorShare(x.base, roads); }); }
     catch (e) { stopped(signal); checked = false; list.forEach(x => { x.major = null; }); }
   };
-  const near = usual.map(u => ({ u, m: start ? nearest(u.c, start).m : 0, gap: Math.abs(lineLen(u.c) / 1000 - km) })).filter(x => x.m <= 800).sort((a, b) => a.gap - b.gap).slice(0, 3);
+  const near = usual.filter(u => !u.out).map(u => ({ u, m: start ? nearest(u.c, start).m : 0, gap: Math.abs(lineLen(u.c) / 1000 - km) })).filter(x => x.m <= 800).sort((a, b) => a.gap - b.gap).slice(0, 3);
   const cand = [];
   for (const [i, x] of near.entries()) {
     onStep(`J’adapte « ${x.u.name} »…`);
@@ -315,7 +337,7 @@ export async function search({ start, km, usual = [], onStep = () => {}, signal 
 }
 
 /* ---------- Édition (boucle fermée, indices circulaires) ---------- */
-export const clone = r => ({ pts: r.pts.slice(), legs: r.legs.slice() });
+export const clone = r => ({ ...r, pts: r.pts.slice(), legs: r.legs.slice() });
 export async function movePoint(r, i, p, signal) {
   const n = r.pts.length, a = (i - 1 + n) % n, z = (i + 1) % n, legs = await route([r.pts[a], p, r.pts[z]], signal);
   if (!legs) throw new TraceError('Aucun chemin à pied jusqu’ici.');
@@ -357,16 +379,32 @@ export function parseGpx(text) {
   if (text.length > 15e6) throw new TraceError('Ce fichier est trop lourd.');
   const doc = new DOMParser().parseFromString(text, 'application/xml');
   if (doc.getElementsByTagName('parsererror').length) throw bad();
-  const all = t => [...doc.getElementsByTagNameNS('*', t)], list = all('trkpt').length ? all('trkpt') : all('rtept');
+  const kids = (e, t) => [...e.children].find(k => k.localName === t), textOf = e => ((e && e.textContent) || '').trim().slice(0, 60);
+  const all = t => [...doc.getElementsByTagNameNS('*', t)], trks = all('trk'), meta = all('metadata')[0];
+  // Fichier de plusieurs parcours : ils forment un groupe, du nom du fichier.
+  const kind = t => textOf(kids(t, 'type'));
+  if (trks.length > 1 && trks.every(t => ['boucle', 'boucle longue', 'aller-retour'].includes(kind(t)))) {
+    const g = textOf(meta && kids(meta, 'name')).slice(0, 40) || 'Mes parcours';
+    const many = trks.map((t, i) => ({ g: textOf(kids(t, 'src')).slice(0, 40) || g, name: textOf(kids(t, 'name')) || `Parcours ${i + 1}`, out: kind(t) === 'aller-retour', long: kind(t) === 'boucle longue', w: +(textOf(kids(t, 'cmt')).match(/^marche (\d{1,4}) m$/) || [])[1] || undefined, c: clean([...t.getElementsByTagNameNS('*', 'trkpt')]) })).filter(u => u.c.length > 1 && lineLen(u.c) >= 300);
+    if (!many.length) throw bad();
+    return many;
+  }
+  const list = all('trkpt').length ? all('trkpt') : all('rtept'), c = clean(list);
+  if (c.length < 2 || lineLen(c) < 300) throw bad();
+  const trk = all('trk')[0] || all('rte')[0];
+  return [{ name: textOf(trk && kids(trk, 'name')).slice(0, 40), c }];
+}
+function clean(list) {
   const c = [];
   for (const e of list) {
     const p = [parseFloat(e.getAttribute('lon')), parseFloat(e.getAttribute('lat'))];
     if (!(Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 85)) continue;
     if (!c.length || dist(c[c.length - 1], p) >= 3) c.push(p);
   }
-  if (c.length < 2 || lineLen(c) < 300) throw bad();
-  const trk = doc.getElementsByTagNameNS('*', 'trk')[0] || doc.getElementsByTagNameNS('*', 'rte')[0], nm = trk && [...trk.children].find(e => e.localName === 'name');
-  return { name: ((nm && nm.textContent) || '').trim().slice(0, 40), c: simplify(c, 3).map(p => [+p[0].toFixed(5), +p[1].toFixed(5)]) };
+  if (c.length < 2) return c;
+  // Boucle fermée : on simplifie par moitiés, une corde de longueur nulle n'a pas de sens.
+  const h = c.length >> 1, k = h ? [...simplify(c.slice(0, h + 1), 3), ...simplify(c.slice(h), 3).slice(1)] : c;
+  return k.map(p => [+p[0].toFixed(5), +p[1].toFixed(5)]);
 }
 // Referme un tracé qui ne revient pas au départ.
 export async function closeLine(c, signal) {

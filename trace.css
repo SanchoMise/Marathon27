@@ -23,6 +23,7 @@
 .tr-addr { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }
 .tr-hit { display: block; width: 100%; min-height: 48px; text-align: left; padding: 8px 4px; border: 0; border-bottom: 1px solid var(--line); background: none; font-weight: 700; }
 .tr-usual { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tr-usual .mini { flex: none; }
 .tr-usual label { display: flex; align-items: center; gap: 10px; min-height: 48px; min-width: 0; }
 .tr-usual input { width: 24px; height: 24px; flex: none; accent-color: var(--blue); }
 .tr-file { position: relative; }
@@ -44,3 +45,5 @@
 .tr-pin.start span { width: 30px; height: 30px; background: #0A1F5C; border: 3px solid #fff; color: #fff; font: 800 14px/24px var(--font); text-align: center; }
 .trace .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
 .trace .leaflet-control-attribution { font-size: 11px; }
+.tr-walk { display: flex; align-items: center; gap: 10px; min-height: 48px; margin-top: 12px; }
+.tr-walk input { width: 24px; height: 24px; flex: none; accent-color: var(--blue); }
