@@ -33,7 +33,7 @@ export async function openTrace(session) {
   await assets();
   close();
   const start = read(START, null), usual = loadUsual();
-  S = { s: session, step: 'setup', km: session.km, pace: session.pace, start: okPt(start) ? start : null, startLabel: okPt(start) ? 'Dernier départ utilisé' : '', usual, walk: read(WALK, { on: true }).on, off: new Set(), offG: new Set(), found: [], sel: 0, r: null, hist: [], note: '' };
+  S = { s: session, step: 'setup', km: session.km, pace: session.pace, start: okPt(start) ? start : null, startLabel: okPt(start) ? 'Dernier départ utilisé' : '', usual, walk: read(WALK, { on: true }).on, map: false, off: new Set(), offG: new Set(), found: [], sel: 0, r: null, hist: [], note: '' };
   root = document.createElement('div');
   root.className = 'trace'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-labelledby', 'tr-t');
   root.innerHTML = `<header class="tr-head"><div><h2 id="tr-t" tabindex="-1">Tracer ma séance</h2><p>${esc(session.title)}</p></div><button type="button" class="tr-x" data-t="close" aria-label="Fermer">✕</button></header>
@@ -76,8 +76,10 @@ async function run(fn) {
 }
 
 /* ---------- Affichage ---------- */
+// Dans les réglages, la carte reste masquée tant qu'on ne place pas un départ dessus.
+const mapOn = () => S.step !== 'setup' || S.map;
 function paint(fit) {
-  root.dataset.step = S.step;
+  root.dataset.step = S.step; root.classList.toggle('nomap', !mapOn());
   $('#tr-panel').innerHTML = { setup, list, edit }[S.step]();
   map.invalidateSize();
   draw(fit);
@@ -88,8 +90,8 @@ function setup() {
     ${S.s.quality ? '<p class="small muted">Séance fractionnée : distance totale estimée, échauffement et retour au calme compris. Tu peux la changer.</p>' : ''}
     <label class="tr-walk"><input type="checkbox" id="tr-walk" ${S.walk ? 'checked' : ''}><span><b>Finir en marchant</b><br><small class="muted">La course s’arrête quelques minutes à pied avant le départ.</small></span></label>
     <h3 class="sh-h">Départ</h3>
-    <p class="tr-start">${S.start ? esc(S.startLabel) : S.usual.length ? 'Celui de tes tracés habituels, ou choisis un point.' : 'Choisis un départ, ou touche la carte.'}</p>
-    <div class="tr-row"><button type="button" class="btn line small" data-t="locate">Ma position</button>${S.start && S.usual.length ? '<button type="button" class="btn line small" data-t="nostart">Départ habituel</button>' : ''}</div>
+    <p class="tr-start">${S.start ? esc(S.startLabel) : S.usual.length ? 'Celui de tes tracés habituels, ou choisis un point.' : 'Choisis ton départ.'}</p>
+    <div class="tr-row"><button type="button" class="btn line small" data-t="locate">Ma position</button><button type="button" class="btn line small" data-t="map" aria-expanded="${S.map}" aria-controls="tr-map">${S.map ? 'Masquer la carte' : 'Choisir sur la carte'}</button>${S.start && S.usual.length ? '<button type="button" class="btn line small" data-t="nostart">Départ habituel</button>' : ''}</div>
     <form id="tr-addr" class="tr-addr"><label class="fld"><span>Adresse</span><input name="q" autocomplete="street-address" enterkeyhint="search" placeholder="12 rue…, ville"></label><button class="btn line small">Chercher</button></form><div id="tr-hits"></div>
     <h3 class="sh-h">Tracés habituels</h3>
     ${S.usual.length ? `<p class="small muted">Utilisés en priorité, selon la distance de la séance.</p>${groups().map(g => { const l = S.usual.filter(u => u.g === g && !u.out).map(u => (E.lineLen(u.c) - walkM(u)) / 1000); return `<div class="tr-usual"><label><input type="checkbox" data-g="${esc(g)}" ${S.offG.has(g) ? '' : 'checked'}><span><b>${esc(g)}</b> · ${l.length ? `${l.length} boucles de ${fr(Math.min(...l))} à ${fr(Math.max(...l))} km` : 'aller-retour'}</span></label><button type="button" class="mini" data-t="delg" data-g="${esc(g)}" aria-label="Supprimer ${esc(g)}">Supprimer</button></div>`; }).join('')}${S.usual.map((u, i) => u.g ? '' : `<div class="tr-usual"><label><input type="checkbox" data-u="${i}" ${S.off.has(i) ? '' : 'checked'}><span><b>${esc(u.name)}</b> · ${fr((E.lineLen(u.c) - walkM()) / 1000)} km</span></label><button type="button" class="mini" data-t="del" data-i="${i}" aria-label="Supprimer ${esc(u.name)}">Supprimer</button></div>`).join('')}` : '<p class="small muted">Aucun pour l’instant. Un parcours te plaît ? Garde-le depuis l’écran « Modifier ».</p>'}
@@ -133,6 +135,7 @@ function route(r, color, w, on) { // la course en trait plein, la marche de fin 
   return l;
 }
 function draw(fit) {
+  if (!mapOn()) return; // carte masquée : taille nulle, impossible à cadrer
   layer.clearLayers();
   let b = null; const ext = l => { b = b ? b.extend(l.getBounds()) : L.latLngBounds(l.getBounds().getSouthWest(), l.getBounds().getNorthEast()); };
   if (S.step === 'setup') {
@@ -196,12 +199,13 @@ const ACT = {
     if (!navigator.geolocation) return say('La position n’est pas disponible ici.', true);
     say('Je cherche ta position…');
     navigator.geolocation.getCurrentPosition(
-      g => { if (!root || S.step !== 'setup') return; setStart([g.coords.longitude, g.coords.latitude], 'Ma position'); map.setView(ll(S.start), 15); },
-      e => say(e.code === 1 ? 'Position refusée. Autorise-la dans les réglages, ou utilise une adresse.' : 'Position introuvable. Utilise une adresse ou touche la carte.', true),
+      g => { if (!root || S.step !== 'setup') return; S.map = true; setStart([g.coords.longitude, g.coords.latitude], 'Ma position'); map.setView(ll(S.start), 15); },
+      e => say(e.code === 1 ? 'Position refusée. Autorise-la dans les réglages, ou utilise une adresse.' : 'Position introuvable. Utilise une adresse ou choisis-le sur la carte.', true),
       { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
   },
-  nostart() { S.start = null; try { localStorage.removeItem(START); } catch (e) { /* ignoré */ } paint(true); },
-  hit(el) { const h = S.hits[+el.dataset.i]; setStart(h.p, h.label); map.setView(ll(h.p), 15); },
+  map() { S.map = !S.map; say(S.map ? 'Touche la carte pour placer ton départ.' : ''); paint(true); $('[data-t=map]').focus(); },
+  nostart() { S.start = null; S.map = false; say(''); try { localStorage.removeItem(START); } catch (e) { /* ignoré */ } paint(true); },
+  hit(el) { const h = S.hits[+el.dataset.i]; S.map = true; setStart(h.p, h.label); map.setView(ll(h.p), 15); },
   del(el) { const i = +el.dataset.i; if (!confirm(`Supprimer « ${S.usual[i].name} » ?`)) return; S.usual.splice(i, 1); S.off.clear(); write(USUAL, S.usual); paint(false); },
   delg(el) { const g = el.dataset.g; if (!confirm(`Supprimer tous les parcours « ${g} » ?`)) return; S.usual = S.usual.filter(u => u.g !== g); S.off.clear(); write(USUAL, S.usual); paint(false); },
   fresh() { ACT.search(null, true); },
@@ -220,7 +224,7 @@ const ACT = {
     });
   },
   pick(el) { S.sel = +el.dataset.i; paint(false); const b = $(`.tr-card[data-i="${S.sel}"]`); if (b) b.focus(); },
-  setup() { S.step = 'setup'; say(''); paint(true); },
+  setup() { S.step = 'setup'; S.map = false; say(''); paint(true); },
   edit() { S.r = S.found[S.sel].r; S.hist = []; S.step = 'edit'; say(''); paint(true); },
   back() { if (S.hist.length && !confirm('Abandonner tes modifications ?')) return; S.hist = []; S.step = 'list'; say(''); paint(true); },
   undo() { if (job || !S.hist.length) return; S.r = S.hist.pop(); say(''); paint(false); },
@@ -259,7 +263,7 @@ function onSubmit(e) {
   say('Je cherche l’adresse…');
   run(async sig => {
     S.hits = await E.geocode(q, sig); if (!root) return;
-    say(S.hits.length ? '' : 'Adresse introuvable en France. Touche la carte pour placer le départ.', true);
+    say(S.hits.length ? '' : 'Adresse introuvable en France. Place le départ sur la carte.', true);
     $('#tr-hits').innerHTML = S.hits.map((h, i) => `<button type="button" class="tr-hit" data-t="hit" data-i="${i}">${esc(h.label)}</button>`).join('');
   });
 }

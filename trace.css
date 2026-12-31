@@ -7,6 +7,8 @@
 .tr-x { width: 48px; height: 48px; flex: none; border-radius: 50%; border: 0; background: var(--surface); color: var(--ink); font-size: 20px; font-weight: 800; }
 #tr-map { flex: 1 1 0; min-height: 30%; z-index: 0; font-family: var(--font); background: var(--surface-2); }
 .tr-body { flex: 0 1 auto; max-height: 62%; overflow-y: auto; overscroll-behavior: contain; width: 100%; max-width: 560px; margin: 0 auto; padding: 14px 16px calc(18px + env(safe-area-inset-bottom)); }
+.nomap #tr-map { display: none; }
+.nomap .tr-body { flex: 1 1 auto; max-height: none; padding-top: 4px; }
 [data-step="edit"] .tr-body, [data-step="list"] .tr-body { max-height: 52%; }
 .trace.busy #tr-map { opacity: .75; }
 #tr-msg { font-weight: 700; margin-bottom: 10px; }
