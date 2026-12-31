@@ -1,6 +1,6 @@
 // Marathon 27 · suivi de prépa. Site statique, progression en localStorage.
 const KEY = 'marathon27:v1';
-const APP_VERSION = '30 déc. 2026 · b'; // à changer à chaque mise en ligne : permet de voir quelle version tourne sur le téléphone
+const APP_VERSION = '31 déc. 2026'; // à changer à chaque mise en ligne : permet de voir quelle version tourne sur le téléphone
 // Lien de lecture seule : ?lecture=CODE. On affiche la progression partagée, sans jamais rien écrire.
 const SHARE = (location.pathname.match(/^\/suivi\/([A-Za-z0-9-]{16,64})\/?$/) || [])[1] || new URLSearchParams(location.search).get('lecture');
 const READONLY = !!SHARE;

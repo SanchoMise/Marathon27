@@ -1,7 +1,7 @@
 /* Écran « Tracer ma séance » */
 .tr-open, .tr-open body { overflow: hidden; }
 .trace { position: fixed; inset: 0; z-index: 45; background: var(--bg); color: var(--ink); display: flex; flex-direction: column; }
-.tr-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: calc(14px + env(safe-area-inset-top)) 16px 12px; }
+.tr-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: calc(14px + env(safe-area-inset-top) + var(--sous-ile)) 16px 12px; }
 .tr-head h2 { font-size: 28px; font-weight: 800; font-stretch: 78%; letter-spacing: -.02em; line-height: 1; outline: none; }
 .tr-head p { margin-top: 4px; font-size: 14px; color: var(--ink-soft); }
 .tr-x { width: 48px; height: 48px; flex: none; border-radius: 50%; border: 0; background: var(--surface); color: var(--ink); font-size: 20px; font-weight: 800; }
