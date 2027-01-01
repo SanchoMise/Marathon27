@@ -1,6 +1,6 @@
 // Marathon 27 · suivi de prépa. Site statique, progression en localStorage.
 const KEY = 'marathon27:v1';
-const APP_VERSION = '31 déc. 2026 · b'; // à changer à chaque mise en ligne : permet de voir quelle version tourne sur le téléphone
+const APP_VERSION = '1er janv. 2027'; // à changer à chaque mise en ligne : permet de voir quelle version tourne sur le téléphone
 // Lien de lecture seule : ?lecture=CODE. On affiche la progression partagée, sans jamais rien écrire.
 const SHARE = (location.pathname.match(/^\/suivi\/([A-Za-z0-9-]{16,64})\/?$/) || [])[1] || new URLSearchParams(location.search).get('lecture');
 const READONLY = !!SHARE;
@@ -50,8 +50,8 @@ const fmtDur = m => (m >= 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(
 
 /* ---------- Données et état ---------- */
 let PLAN, SESSIONS, WEEKS;
-// u : date de dernière modification par séance (synchro) · ex : séries de renfo cochées · seen : bilans vus · adj : plafonds appliqués après un bilan
-const emptyState = () => ({ done: {}, skipped: {}, u: {}, ex: {}, wt: {}, pt: {}, seen: {}, adj: {} });
+// u : date de dernière modification par séance (synchro) · ex : séries de renfo cochées · hm : renfo fait au poids du corps au lieu de la salle · seen : bilans vus · adj : plafonds appliqués après un bilan
+const emptyState = () => ({ done: {}, skipped: {}, u: {}, hm: {}, ex: {}, wt: {}, pt: {}, seen: {}, adj: {} });
 let state = emptyState();
 let TODAY = todayStr();
 
@@ -81,6 +81,8 @@ function normalize(o) {
     const t = r.done[id] && Date.parse(r.done[id].t);
     r.u[id] = Number(u[id]) || (Number.isFinite(t) ? t : 0);
   }
+  r.hm = {};
+  for (const id of Object.keys((o && o.hm) || {})) if ((!ids.size || ids.has(id)) && o.hm[id]) r.hm[id] = true;
   r.ex = {};
   for (const [id, arr] of Object.entries((o && o.ex) || {})) if ((!ids.size || ids.has(id)) && Array.isArray(arr)) r.ex[id] = arr.slice(0, 12).map(n => Math.max(0, Math.min(9, Math.floor(Number(n)) || 0)));
   r.wt = {};
@@ -140,7 +142,7 @@ const isRun = s => ['run_easy', 'run_quality', 'run_long', 'race'].includes(s.ty
 
 // Fusion : pour chaque séance, la modification la plus récente gagne (une annulation compte comme une modification).
 function mergeStates(a, b) {
-  const r = { done: {}, skipped: {}, u: {}, ex: {}, wt: {}, pt: {}, seen: { ...a.seen, ...b.seen }, adj: {} };
+  const r = { done: {}, skipped: {}, u: {}, hm: {}, ex: {}, wt: {}, pt: {}, seen: { ...a.seen, ...b.seen }, adj: {} };
   for (const n of new Set([...Object.keys(a.adj || {}), ...Object.keys(b.adj || {})])) {
     const x = (a.adj || {})[n], y = (b.adj || {})[n];
     r.adj[n] = x && (!y || x.t >= y.t) ? x : y;
@@ -150,6 +152,7 @@ function mergeStates(a, b) {
     r.u[id] = src.u[id] || 0;
     if (src.done[id]) r.done[id] = { ...src.done[id] };
     else if (src.skipped[id]) r.skipped[id] = true;
+    if (src.hm && src.hm[id]) r.hm[id] = true;
     if (src.ex && src.ex[id]) r.ex[id] = [...src.ex[id]];
     if (src.wt && src.wt[id]) r.wt[id] = Object.fromEntries(Object.entries(src.wt[id]).map(([k, a]) => [k, [...a]]));
     if (src.pt && src.pt[id]) r.pt[id] = { ...src.pt[id] };
@@ -285,7 +288,7 @@ function tipOf(s) {
     case 'run_long': return m > 60
       ? `Plus lent que tes footings : 6:15 à 6:50 au km. ${walkTip(s)} Chemin ou terre si possible.`
       : 'Allure facile, sur chemin ou terre si possible. Tu t’arrêtes là où le plan s’arrête.';
-    case 'renfo': return isBody(s) ? 'Sans matériel, une marche suffit. Mouvements lents et contrôlés. Un genou à plus de 3/10 ou un ménisque qui bloque : tu arrêtes l’exercice.' : s.day === 'lun'
+    case 'renfo': return atHome(s) ? 'Sans machine : une marche et un élastique suffisent. Mouvements lents et contrôlés. Un genou à plus de 3/10 ou un ménisque qui bloque : tu arrêtes l’exercice.' : s.day === 'lun'
       ? 'À la salle. Garde 2 répétitions en réserve : pas besoin d’aller jusqu’au bout. Un genou à plus de 3/10 ou un ménisque qui bloque : tu arrêtes l’exercice.'
       : '';
     case 'race': return 'Pars plus lent que ton allure marathon. Cours en continu si tout va bien, et marche dès que tu en as besoin, par exemple aux ravitaillements. Rien de nouveau le jour J.';
@@ -614,8 +617,8 @@ function viewMoreFull() {
     <p><b>Pas jusqu’à l’épuisement :</b> arrête chaque série quand tu sentirais que tu pourrais encore faire 2 répétitions propres. Si le genou fait mal (plus de 3 sur 10) ou si le ménisque se bloque, tu arrêtes l’exercice.</p>
     <h3>Séance B · vendredi soir, 10 min après la course</h3>
     <p>Hip thrust à la machine 2 × 12, machine à abducteurs assis 2 × 12 à 15, mollets à la presse 2 × 15, planche 2 × 30 s.</p>
-    <h3>Au poids du corps · semaines 19 et 20, sans salle (20 min)</h3>
-    <p>2 séries par exercice, 60 s de repos. À faire valider par ta kiné avant février.</p>
+    <h3>Au poids du corps · sans salle (20 min)</h3>
+    <p>Semaines 19 et 20, ou n’importe quel jour en choisissant « Poids du corps » dans la liste des exercices. 2 séries par exercice, 60 s de repos. À faire valider par ta kiné.</p>
     <ol class="exos">${EXOS_BODY.map(([n, d]) => `<li><b>2 × ${n}</b><span>${d}</span></li>`).join('')}</ol>
     <h3>À éviter, ou à valider avec le kiné</h3>
     <ul><li>Accroupissements profonds</li><li>Extension de jambe en charge</li><li>Fentes avec rotation</li><li>Sauts</li></ul>
@@ -919,6 +922,14 @@ const actions = {
     if (it) it.querySelectorAll('.rx-wi').forEach(w => { if (w.value) setWt(id, w.dataset.key, +w.dataset.k, num(w.value)); });
     renderRenfo();
   },
+  'rx-place': e => {
+    const id = rx.id, home = e.dataset.k === 'home';
+    if (home === !!state.hm[id]) return;
+    if (state.ex[id] && !confirm('Changer de version remet les cases cochées à zéro. Continuer ?')) return;
+    timerStop(); delete state.ex[id];
+    if (home) state.hm[id] = true; else delete state.hm[id];
+    touch(id); save(); render(); renderRenfo();
+  },
   'rx-timer': e => timerStart(e.dataset.k, e.dataset.steps.split(',').map(Number), e.dataset.names ? e.dataset.names.split('|') : [], e.dataset.ends ? e.dataset.ends.split(',').map(Number) : []),
   'rx-finish': () => {
     const id = rx.id, r = renfoOf(SESSIONS.find(x => x.id === id));
@@ -1025,16 +1036,25 @@ const EXOS_B = [
   ['Mollets à la presse', '15 répétitions, assis à la presse, pointes de pieds sur la plateforme, montée lente', null, true],
   ['Planche', '30 s par série : le chrono enchaîne les séries, 10 s de récup entre elles', chainPlanche],
 ];
-// Sans salle ni matériel (semaines 19 et 20)
+// Sans salle : semaines 19 et 20, ou au choix n’importe quel jour de renfo
+const ABDUC_BODY = ['Élévation de jambe avec élastique, couché sur le côté', '12 à 15 par jambe, élastique autour des jambes juste au-dessus des genoux, bassin fixe, mouvement lent'];
 const EXOS_BODY = [
   ['Pont fessier sur une jambe', '10 par jambe, montée lente ; sur deux jambes si le genou tire'],
   ['Pont talons éloignés', '10 répétitions sur deux jambes, talons plus loin des fesses, descente 3 s : pour les ischios'],
   ['Montée sur marche basse', '8 par jambe, marche de 15 à 20 cm, bassin stable'],
-  ['Élévation de jambe, couché sur le côté', '12 à 15 par jambe, bassin fixe, mouvement lent'],
+  ABDUC_BODY,
   ['Mollets debout sur une marche', '15 répétitions, montée et descente lentes, une main au mur'],
   ['Gainage', 'planche 30 s, puis latérale 20 s de chaque côté : le chrono enchaîne les séries, 10 s de récup entre elles', chainGainage],
 ];
+// Renfo B sans salle : les mêmes muscles que la version machines
+const EXOS_B_BODY = [
+  ['Pont fessier sur une jambe', '10 par jambe, montée lente ; sur deux jambes si le genou tire'],
+  ABDUC_BODY,
+  ['Mollets sur une marche', '15 répétitions, montée et descente lentes, une main au mur'],
+  ['Planche', '30 s par série : le chrono enchaîne les séries, 10 s de récup entre elles', chainPlanche],
+];
 const isBody = s => s.type === 'renfo' && s.title.includes('poids du corps');
+const atHome = s => isBody(s) || !!(state.hm && state.hm[s.id]);
 // Chrono unique pour toutes les séries : effort(s), petite récup dans la série, 10 s de récup entre les séries.
 function timerChain(sets, unit) { // unit : [[nom, secondes], ...] ; 5 s de récup entre deux efforts d'une même série
   const steps = [], names = [], ends = [];
@@ -1052,8 +1072,12 @@ function chainPlanche(n) { const [st, nm, en] = timerChain(n, [['Planche', 30]])
 function chainGainage(n) { const [st, nm, en] = timerChain(n, [['Planche', 30], ['Latérale 1', 20], ['Latérale 2', 20]]); return [['Gainage', st, nm, en]]; }
 function renfoOf(s) {
   if (isBody(s)) return { label: 'Renfo au poids du corps', sets: setsOf(s), rest: 60, exos: EXOS_BODY, finish: 'Terminer la séance', closes: true };
-  if (s.type === 'renfo' && s.day === 'lun') return { label: 'Renfo A', sets: setsOf(s), rest: 90, exos: exosFor(s), finish: 'Terminer la séance', closes: true };
-  if (s.extra) return { label: 'Renfo B', sets: 2, rest: 60, exos: EXOS_B, finish: 'Renfo terminé', closes: false };
+  if (s.type === 'renfo' && s.day === 'lun') return atHome(s)
+    ? { label: 'Renfo A au poids du corps', sets: setsOf(s), rest: 60, exos: EXOS_BODY, finish: 'Terminer la séance', closes: true }
+    : { label: 'Renfo A', sets: setsOf(s), rest: 90, exos: exosFor(s), finish: 'Terminer la séance', closes: true };
+  if (s.extra) return atHome(s)
+    ? { label: 'Renfo B au poids du corps', sets: 2, rest: 60, exos: EXOS_B_BODY, finish: 'Renfo terminé', closes: false }
+    : { label: 'Renfo B', sets: 2, rest: 60, exos: EXOS_B, finish: 'Renfo terminé', closes: false };
   return null;
 }
 const exCounts = (id, r) => r.exos.map((_, i) => Math.min(r.sets, (state.ex[id] && state.ex[id][i]) || 0));
@@ -1222,6 +1246,7 @@ function renderRenfo() {
     <button type="button" class="x" data-a="close-sheet" aria-label="Fermer">✕</button>
     <h2 id="rx-t">${r.label}</h2>
     <p>${fmtDate(s.date)} · ${r.sets} série${r.sets > 1 ? 's' : ''} par exercice · repos ${r.rest} s</p>
+    ${isBody(s) ? '' : `<div class="parts" role="group" aria-label="Où fais-tu ton renfo ?" style="margin-top:14px">${[['gym', 'Salle'], ['home', 'Poids du corps']].map(([k, l]) => `<button type="button" class="part" data-a="rx-place" data-k="${k}" aria-pressed="${atHome(s) === (k === 'home')}">${l}</button>`).join('')}</div>`}
     <div class="bar" style="margin-top:14px"><i style="width:${Math.round((doneN / n) * 100)}%"></i></div>
     <p class="small muted" style="margin:6px 0 14px">${doneN} exercice${doneN > 1 ? 's' : ''} sur ${n} · touche une série pour la valider</p>
     <ol class="rx">${items}</ol>
